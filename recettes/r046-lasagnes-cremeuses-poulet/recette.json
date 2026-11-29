@@ -210,6 +210,10 @@
  "ancien": null,
  "pieces_jointes": [
   {
+   "fichier": "video.mp4",
+   "legende": "La vidéo de la recette (Instagram)"
+  },
+  {
    "fichier": "plat.jpg",
    "legende": "Le plat fini (image de la vidéo)"
   }

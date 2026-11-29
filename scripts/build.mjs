@@ -44,6 +44,7 @@ for (const d of fs.readdirSync(dossier).sort()) {
     const pf = path.join(dossier, d, p.fichier);
     if (!fs.existsSync(pf)) erreurs.push(`${ou} : pièce jointe manquante ${p.fichier}`);
     else if (/\.(heic|png)$/i.test(p.fichier)) avertissements.push(`${ou} : ${p.fichier} devrait être converti en JPEG`);
+    else if (/\.mp4$/i.test(p.fichier)) { if (fs.statSync(pf).size > 30_000_000) avertissements.push(`${ou} : ${p.fichier} pèse plus de 30 Mo, recompresser (scripts/compresser-video.swift)`); }
     else if (fs.statSync(pf).size > 600_000) avertissements.push(`${ou} : ${p.fichier} pèse plus de 600 Ko, à compresser`);
     p.chemin = `recettes/${d}/${p.fichier}`;
   }

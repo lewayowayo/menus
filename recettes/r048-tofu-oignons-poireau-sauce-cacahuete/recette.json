@@ -169,6 +169,10 @@
  "ancien": null,
  "pieces_jointes": [
   {
+   "fichier": "video.mp4",
+   "legende": "La vidéo de la recette (Instagram)"
+  },
+  {
    "fichier": "capture-instagram.jpg",
    "legende": "Capture Instagram, ingrédients en légende"
   },

@@ -324,6 +324,8 @@
     };
   }
 
+  function vignette(r) { const p = (r.pieces_jointes || []).find(x => /\.(jpe?g|webp|png)$/i.test(x.fichier)); return p ? p.chemin : null; }
+
   // ---------- Notes : une par personne (clé note:<id>:<prénom>) ----------
   // L'ancienne clé note:<id> (une note partagée) est rattachée à la personne qui l'avait mise.
   function notesDe(id) {
@@ -432,10 +434,10 @@
       <div class="liste-recettes">${liste.map(r => {
         const x = h[r.id] || {}; const a = avis(r.id);
         return `<button class="recette-carte" data-r="${r.id}">
-          ${r.pieces_jointes && r.pieces_jointes[0] && /\.(jpe?g|webp|png)$/i.test(r.pieces_jointes[0].fichier) ? `<img loading="lazy" src="${esc(r.pieces_jointes[0].chemin)}" alt="">` : `<div class="vignette">${esc((r.categorie || '?')[0])}</div>`}
+          ${vignette(r) ? `<img loading="lazy" src="${esc(vignette(r))}" alt="">` : `<div class="vignette">${esc((r.categorie || '?')[0])}</div>`}
           <span class="rc-corps"><b>${esc(r.nom)}</b>
           <small>${esc(r.categorie || '')} · ${dureeTxt(r.duree_min)}${x.fois ? ' · servie ' + x.fois + ' fois' : ''}${moyenne(r.id) ? ' · ' + etoilesTxt(moyenne(r.id)) : ''}</small>
-          <span class="tags">${badgeStatut(r)}${sg(r)}${!M.aIngredients(r) ? '<span class="badge warnb">sans ingrédients</span>' : ''}${a ? `<span class="badge avis">avis : ${a.verdict === 'ok' ? 'OK' : 'à corriger'}</span>` : ''}</span></span></button>`;
+          <span class="tags">${badgeStatut(r)}${sg(r)}${(r.pieces_jointes || []).some(p => /\.mp4$/i.test(p.fichier)) ? '<span class="badge">▶ vidéo</span>' : ''}${!M.aIngredients(r) ? '<span class="badge warnb">sans ingrédients</span>' : ''}${a ? `<span class="badge avis">avis : ${a.verdict === 'ok' ? 'OK' : 'à corriger'}</span>` : ''}</span></span></button>`;
       }).join('') || '<p class="vide">Aucune recette.</p>'}</div>
       <p class="petit centre">Pour ajouter ou corriger une recette : dans la conversation Claude du projet « Menus », dépose la capture, la photo, la vidéo ou le lien.</p>`;
     $('#cherche').oninput = e => { ui.recherche = e.target.value; const pos = e.target.selectionStart; ecranRecettes(); const c = $('#cherche'); c.focus(); c.setSelectionRange(pos, pos); };
@@ -461,7 +463,7 @@
       Source : ${r.source && r.source.lien ? `<a href="${esc(r.source.lien)}" target="_blank" rel="noopener">${esc(r.source.nom)}</a>` : esc(r.source && r.source.nom || '?')}${r.choisie_par ? ' · choisie par ' + esc(r.choisie_par) : ''}</p>
       ${r.redaction === 'claude' ? '<div class="info">Fiche rédigée par Claude (version standard), pas encore relue par la famille. Les quantités sont à vérifier.</div>' : ''}
       ${(r.a_completer || []).length ? `<div class="alerte"><b>À compléter</b>${r.a_completer.map(a => `<div>• ${esc(a)}</div>`).join('')}</div>` : ''}
-      ${(r.pieces_jointes || []).map(p => /\.pdf$/i.test(p.fichier) ? `<a class="pj" href="${esc(p.chemin)}" target="_blank">📄 ${esc(p.legende || p.fichier)}</a>` : `<img class="pj-img" loading="lazy" data-zoom="${esc(p.chemin)}" src="${esc(p.chemin)}" alt="${esc(p.legende || '')}">`).join('')}
+      ${(r.pieces_jointes || []).map(p => /\.mp4$/i.test(p.fichier) ? `<video class="pj-video" controls playsinline preload="none" src="${esc(p.chemin)}"${(() => { const img = (r.pieces_jointes || []).find(x => /\.jpe?g$/i.test(x.fichier)); return img ? ` poster="${esc(img.chemin)}"` : ''; })()}></video>` : /\.pdf$/i.test(p.fichier) ? `<a class="pj" href="${esc(p.chemin)}" target="_blank">📄 ${esc(p.legende || p.fichier)}</a>` : `<img class="pj-img" loading="lazy" data-zoom="${esc(p.chemin)}" src="${esc(p.chemin)}" alt="${esc(p.legende || '')}">`).join('')}
       <h3>Ingrédients</h3>
       ${M.aIngredients(r) ? `<ul class="ings">${r.ingredients.map(fmtIng).join('')}</ul>` : '<p class="manque">Ingrédients manquants.</p>'}
       <h3>Option Marie</h3>
