@@ -246,8 +246,21 @@
     return false;
   }
 
+  /** Créneaux d'avant le début du menu : la semaine commence plus tard (on finit d'abord ce qui reste), réglage `coursesDepuis`. */
+  function avantDebut(semaine, cle) { return !!semaine.coursesDepuis && dateCreneau(semaine.debut, cle) < semaine.coursesDepuis; }
+  /** Fixe le jour où commencent le menu et les courses. Les plats seulement proposés avant ce jour sont retirés (pas les verrouillés, corrigés ou passés). */
+  function commencerLe(semaine, date, aujourdhui) {
+    const s = { ...semaine, coursesDepuis: date, creneaux: { ...semaine.creneaux } };
+    for (const c of CRENEAUX) {
+      const cr = s.creneaux[c.cle];
+      if (cr && cr.prevu && avantDebut(s, c.cle) && !fige(semaine, c.cle, aujourdhui)) s.creneaux[c.cle] = { ...cr, prevu: null };
+    }
+    if (s.manques) s.manques = s.manques.filter(cle => !avantDebut(s, cle));
+    return s;
+  }
+
   /**
-   * Propose le menu pour les créneaux non figés. Ne modifie pas `semaine`, renvoie
+   * Propose le menu pour les créneaux non figés. Rien n'est proposé avant le début du menu (`coursesDepuis`). Ne modifie pas `semaine`, renvoie
    * { creneaux: {cle: {recette, raison}|null}, manques: [cle], bilan: [texte] }.
    */
   function proposer(recettes, semaines, semaine, options) {
@@ -260,7 +273,9 @@
     }
     const res = {}; const manques = [];
     // Ordre de remplissage : créneaux contraints d'abord, puis la semaine dans l'ordre.
-    const ordre = CRENEAUX.filter(c => !fige(semaine, c.cle, options.aujourdhui) && !(options.passer || []).includes(c.cle))
+    // Avant le début du menu : on ne propose rien, et un plat seulement proposé est retiré.
+    for (const c of CRENEAUX) if (avantDebut(semaine, c.cle) && !fige(semaine, c.cle, options.aujourdhui)) res[c.cle] = null;
+    const ordre = CRENEAUX.filter(c => !fige(semaine, c.cle, options.aujourdhui) && !avantDebut(semaine, c.cle) && !(options.passer || []).includes(c.cle))
       .sort((a, b) => (b.besoin ? 1 : 0) - (a.besoin ? 1 : 0) || CRENEAUX.indexOf(a) - CRENEAUX.indexOf(b));
     for (const c of ordre) {
       const pris = new Set(Object.values(choisis));
@@ -486,7 +501,7 @@
   globalThis.Moteur = {
     CRENEAUX, REGLES_DURES, RAYONS, MAGASINS, MAGASIN_PAR_RAYON, ORDRE_RAYONS, JOURS,
     setRecence, ymd, parse, ajouterJours, completer, semaineParDefaut, ecartJours, debutSemaine, dateCreneau, dateCourte, semaineVide, saisonDe, deSaison,
-    norm, effectif, historique, FAMILLES, legumesUtilises, exclusions, proposer, alternatives, bilan, fusion,
+    norm, effectif, historique, FAMILLES, legumesUtilises, exclusions, proposer, alternatives, bilan, fusion, avantDebut, commencerLe,
     ingredientsDuPlat, additionner, texteQuantite, courses, texteListe, aIngredients
   };
 })();

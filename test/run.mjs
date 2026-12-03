@@ -121,6 +121,22 @@ const sV = M.semaineVide('2026-12-02'); sV.creneaux.jeu_soir.prevu = { recette: 
 const faux = R.map(r => r.id === 'r001' ? { ...r, ingredients: [] } : r);
 t('recette sans ingrédients signalée', M.courses(faux, sV, {}).sansIngredients.length === 1);
 
+// --- Semaine commencée en retard : rien n'est proposé avant le début du menu
+const sR = M.semaineVide('2026-12-02'); sR.coursesDepuis = '2026-12-04';
+sR.creneaux.jeu_soir.prevu = { recette: 'r040', raison: 'proposé avant le réglage' };
+const pR = M.proposer(R, [], sR, { assouplir: ASSOUPLIR, aujourdhui: '2026-12-03', passer: ['mer_soir'] });
+t('début vendredi : jeudi soir vidé à la relance', 'jeu_soir' in pR.creneaux && pR.creneaux.jeu_soir === null);
+t('début vendredi : mercredi soir pas proposé', !pR.creneaux.mer_soir);
+t('début vendredi : les 8 repas suivants proposés', Object.values(pR.creneaux).filter(Boolean).length === 8, JSON.stringify(pR.manques));
+t('début vendredi : pas de manque pour les jours d\'avant', pR.manques.length === 0, JSON.stringify(pR.manques));
+sR.creneaux.jeu_soir = { prevu: { recette: 'r040', raison: 'choisi à la main' }, reel: null, verrou: true };
+t('début vendredi : un plat verrouillé avant le début reste', !('jeu_soir' in M.proposer(R, [], sR, { assouplir: ASSOUPLIR, aujourdhui: '2026-12-03' }).creneaux));
+const sC = M.semaineVide('2026-12-02');
+sC.creneaux.mer_soir.prevu = { recette: 'r001' }; sC.creneaux.jeu_soir.prevu = { recette: 'r040' }; sC.creneaux.ven_soir.prevu = { recette: 'r037' };
+const sC2 = M.commencerLe(sC, '2026-12-04', '2026-12-03');
+t('changer le début : jeudi (aujourd\'hui) vidé, mercredi (passé) et vendredi gardés', sC2.coursesDepuis === '2026-12-04' && !sC2.creneaux.jeu_soir.prevu && !!sC2.creneaux.mer_soir.prevu && !!sC2.creneaux.ven_soir.prevu);
+t('changer le début ne modifie pas la semaine d\'origine', !!sC.creneaux.jeu_soir.prevu && !sC.coursesDepuis);
+
 // --- Règles famille
 t('aucun saumon, thon, aubergine', !R.some(r => JSON.stringify(r.ingredients).match(/saumon|"thon|aubergine/i)));
 

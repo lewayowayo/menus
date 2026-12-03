@@ -122,6 +122,7 @@
         ${s.panier.length ? `<div class="puces petites">${s.panier.map(p => `<span class="puce on">${p.photo ? '📷 ' : ''}${esc(p.nom)}</span>`).join('')}</div>` : '<p class="vide">Rien de saisi. Touche pour cocher les légumes du panier.</p>'}
         ${s.restes ? `<p class="restes">Restes : ${esc(s.restes)}</p>` : ''}
         <p class="petit">Supercoop : <b>${esc(M.dateCourte(s.supercoop))}</b>${s.supercoop2 ? ` puis <b>${esc(M.dateCourte(s.supercoop2))}</b>` : ''}</p>
+        ${s.coursesDepuis && s.coursesDepuis > s.debut ? `<p class="petit">Menu et courses à partir du <b>${esc(M.dateCourte(s.coursesDepuis))}</b></p>` : ''}
       </section>
       <div class="actions-menu adulte">
         <button class="btn plein" data-a="proposer">${vide ? 'Proposer le menu' : 'Relancer le menu (sauf 🔒)'}</button>
@@ -157,7 +158,9 @@
     const cr = s.creneaux[c.cle]; const e = M.effectif(cr); const date = M.dateCreneau(s.debut, c.cle);
     const passe = date < auj, ajd = date === auj;
     let corps;
-    if (!e) corps = `<div class="plat vide">${passe ? 'Passé, rien de noté' : 'Libre'}</div>${c.note ? `<div class="raison">${esc(c.note)}</div>` : ''}`;
+    const hors = M.avantDebut(s, c.cle);
+    if (!e && hors) corps = `<div class="plat vide">Avant le début du menu</div><div class="raison">Le menu commence ${esc(M.dateCourte(s.coursesDepuis))}. Touche pour noter ce qu'on mange (un reste, un plat de la semaine dernière).</div>`;
+    else if (!e) corps = `<div class="plat vide">${passe ? 'Passé, rien de noté' : 'Libre'}</div>${c.note ? `<div class="raison">${esc(c.note)}</div>` : ''}`;
     else if (e.type === 'annule') corps = `<div class="plat barre">Repas annulé</div>`;
     else if (e.type === 'libre') corps = `<div class="plat">${esc(e.texte)}</div><div class="raison">Mangé autre chose${cr.prevu && cr.prevu.recette ? ' (prévu : ' + esc((recette(cr.prevu.recette) || {}).nom || '?') + ')' : ''}</div>`;
     else {
@@ -207,6 +210,8 @@
       <label class="photo-btn">📷 Photo du panier<input type="file" accept="image/*" id="photo" hidden></label>
       <div id="photos">${s.panier.filter(p => p.photo).map(p => `<span class="puce on">📷 ${esc(p.nom)}</span>`).join('')}</div>
       <label class="champ">Restes du frigo<textarea id="restes" rows="2" placeholder="Ex. un fond de riz, 3 carottes">${esc(s.restes || '')}</textarea></label>
+      <label class="champ">Le menu et les courses commencent le<select id="depuis">${jours.map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
+      <p class="petit">Rien n'est proposé ni compté dans les courses avant ce jour (quand il reste un plat de la semaine d'avant, par exemple).</p>
       <label class="champ">Passage à Supercoop<select id="supercoop">${jours.map(j => `<option value="${j}" ${j === s.supercoop ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
       <p class="petit">Les repas avant ce jour prennent leurs produits frais sur la liste Auchan.</p>
       <label class="champ">Second passage à Supercoop (facultatif)<select id="supercoop2"><option value="">Pas de second passage</option>${jours.slice(1).map(j => `<option value="${j}" ${j === s.supercoop2 ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
@@ -238,7 +243,9 @@
       if (estLegume(nom)) S.set('legumes', [...new Set([...S.get('legumes', []), nom])]);
     };
     f.querySelector('#ok').onclick = () => {
-      const s2 = semaine(); s2.panier = [...sel.values()]; s2.restes = f.querySelector('#restes').value.trim(); s2.supercoop = f.querySelector('#supercoop').value; s2.supercoop2 = f.querySelector('#supercoop2').value || null;
+      let s2 = semaine(); s2.panier = [...sel.values()]; s2.restes = f.querySelector('#restes').value.trim(); s2.supercoop = f.querySelector('#supercoop').value; s2.supercoop2 = f.querySelector('#supercoop2').value || null;
+      const depuis = f.querySelector('#depuis').value;
+      if (depuis !== (s2.coursesDepuis || s2.debut)) s2 = M.commencerLe(s2, depuis, aujourdhui());
       enregistrer(s2); fermerFeuille(); rendre();
     };
   }
@@ -307,7 +314,7 @@
       const b = ev.target.closest('.alt'); if (!b) return;
       const s2 = semaine(); const cr = s2.creneaux[cle];
       if (reel && cr.prevu && cr.prevu.recette) cr.reel = { type: 'recette', recette: b.dataset.r, par: qui(), le: new Date().toISOString() };
-      else { cr.prevu = { recette: b.dataset.r, raison: 'choisi à la main' }; cr.reel = null; }
+      else { cr.prevu = { recette: b.dataset.r, raison: 'choisi à la main' }; cr.reel = null; if (M.avantDebut(s2, cle)) cr.verrou = true; }
       enregistrer(s2); fermerFeuille(); rendre();
     };
   }
@@ -391,7 +398,7 @@
       ${L.maison.length && mag === 'supercoop' ? `<h3 class="rayon">Déjà à la maison (panier)</h3><div class="carte serre">${L.maison.map(m => `<div class="art"><span class="art-n">${esc(m.nom)}<small>${esc(m.pour.join(' · '))}</small></span></div>`).join('')}</div>` : ''}
       <div class="pied-courses">
         <button class="btn plein" id="copier">Copier la liste ${mag === 'auchan' ? 'pour le drive' : ''}</button>
-        <label class="champ petit adulte">Compter les repas à partir du<select id="depuis">${jours.map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
+        <label class="champ petit adulte">Compter les repas à partir du (le menu commence ce jour-là)<select id="depuis">${jours.map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
         <p class="petit">Les cases cochées sont gardées sur le téléphone même sans réseau, et partagées dès qu'il revient.</p>
       </div>`;
     const main = $('#main');
@@ -405,7 +412,7 @@
     main.onchange = e => {
       const cb = e.target.closest('input[type=checkbox][data-k]');
       if (cb) { S.set(cocheCle(s, cb.dataset.k), cb.checked ? { ok: true, qte: cb.dataset.q || null, nom: cb.dataset.n || null, par: qui() } : null); cb.closest('.art').classList.toggle('fait', cb.checked); majCompte(); return; }
-      if (e.target.id === 'depuis') { const s2 = semaine(); s2.coursesDepuis = e.target.value; enregistrer(s2); rendre(); }
+      if (e.target.id === 'depuis') { enregistrer(M.commencerLe(semaine(), e.target.value, aujourdhui())); rendre(); }
     };
     const ajoutExtra = () => { const v = $('#extra').value.trim(); if (!v) return; S.set('extras:' + s.debut, [...S.get('extras:' + s.debut, []), { id: Date.now().toString(36), mag, nom: v }]); rendre(); };
     $('#plusextra').onclick = ajoutExtra; $('#extra').onkeydown = e => { if (e.key === 'Enter') ajoutExtra(); };
