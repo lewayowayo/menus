@@ -25,6 +25,21 @@
     return v;
   }
   function enregistrer(s) { S.set('semaine:' + s.debut, s); }
+  // Menu commencé la veille (mardi) : le mardi soir et le mercredi midi sont des créneaux de la semaine d'avant.
+  function precedente(s) { return M.creneauxAvances(s).length ? semaine(M.ajouterJours(s.debut, -7)) : null; }
+  /** Les repas du menu affiché : ceux de la semaine d'avant qui en font partie, puis les 10 de la semaine. */
+  function repasDuMenu(s) {
+    const p = precedente(s);
+    return [...M.creneauxAvances(s).map(cle => ({ s: p, c: M.CRENEAUX.find(c => c.cle === cle) })), ...M.CRENEAUX.map(c => ({ s, c }))];
+  }
+  /** Change le jour où commencent le menu et les courses (enregistre aussi la semaine d'avant si elle est touchée). */
+  function changerDebut(s, date) {
+    const s2 = M.commencerLe(s, date, aujourdhui());
+    const p = precedente(s) && M.libererAvances(precedente(s), s, s2);
+    if (p) enregistrer(p);
+    return s2;
+  }
+  const optionsDebut = s => M.joursDebut(s.debut).map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}${j < s.debut ? ' (la veille)' : ''}</option>`).join('');
   function reglages() { const r = S.get('reglages', {}); M.setRecence(r.recenceJours || 14); return r; }
   function recette(id) { return PAR_ID[id]; }
   function hist() { reglages(); return M.historique(RECETTES, semaines()); }
@@ -112,7 +127,8 @@
   function ecranSemaine() {
     const s = semaine(); const auj = aujourdhui();
     const b = M.bilan(RECETTES, s);
-    const vide = M.CRENEAUX.every(c => !M.effectif(s.creneaux[c.cle]));
+    const repas = repasDuMenu(s);
+    const vide = repas.every(x => !M.effectif(x.s.creneaux[x.c.cle]));
     const h = hist();
     $('#main').innerHTML = `
       <div class="hdr"><div><div class="kick">Semaine du</div><h1>${esc(M.dateCourte(s.debut))}</h1></div>
@@ -122,15 +138,15 @@
         ${s.panier.length ? `<div class="puces petites">${s.panier.map(p => `<span class="puce on">${p.photo ? '📷 ' : ''}${esc(p.nom)}</span>`).join('')}</div>` : '<p class="vide">Rien de saisi. Touche pour cocher les légumes du panier.</p>'}
         ${s.restes ? `<p class="restes">Restes : ${esc(s.restes)}</p>` : ''}
         <p class="petit">Supercoop : <b>${esc(M.dateCourte(s.supercoop))}</b>${s.supercoop2 ? ` puis <b>${esc(M.dateCourte(s.supercoop2))}</b>` : ''}</p>
-        ${s.coursesDepuis && s.coursesDepuis > s.debut ? `<p class="petit">Menu et courses à partir du <b>${esc(M.dateCourte(s.coursesDepuis))}</b></p>` : ''}
+        ${s.coursesDepuis && s.coursesDepuis !== s.debut ? `<p class="petit">Menu et courses à partir du <b>${esc(M.dateCourte(s.coursesDepuis))}</b></p>` : ''}
       </section>
       <div class="actions-menu adulte">
         <button class="btn plein" data-a="proposer">${vide ? 'Proposer le menu' : 'Relancer le menu (sauf 🔒)'}</button>
       </div>
       ${s.manques && s.manques.length && !enfant() ? blocManques(s) : ''}
-      ${Object.keys(s.assouplir || {}).length ? `<p class="petit">Assoupli cette semaine : ${Object.keys(s.assouplir).map(k => esc(M.REGLES_DURES[k].toLowerCase())).join(', ')}. <a data-a="durcir">Rétablir</a></p>` : ''}
+      ${assouplies(s).length ? `<p class="petit">Assoupli cette semaine : ${assouplies(s).map(k => esc(M.REGLES_DURES[k].toLowerCase())).join(', ')}. <a data-a="durcir">Rétablir</a></p>` : ''}
       ${b.length && !vide ? `<div class="bilan">${b.map(x => `<div>• ${esc(x)}</div>`).join('')}</div>` : ''}
-      <div class="creneaux">${M.CRENEAUX.map(c => carteCreneau(s, c, auj, h)).join('')}</div>
+      <div class="creneaux">${repas.map(x => carteCreneau(x.s, x.c, auj, h)).join('')}</div>
       <p class="petit centre">Proposé par règles, sans IA. Les créneaux verrouillés ou corrigés ne bougent pas quand on relance.</p>`;
     $('#main').onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return;
@@ -140,17 +156,19 @@
       else if (act === 'suiv') { ui.semaine = M.ajouterJours(ui.semaine, 7); rendre(); }
       else if (act === 'panier') feuillePanier();
       else if (act === 'proposer') proposer();
-      else if (act === 'creneau') feuilleCreneau(a.dataset.c);
+      else if (act === 'creneau') feuilleCreneau(a.dataset.c, a.dataset.s);
       else if (act === 'voir') ouvrirRecette(a.dataset.r);
       else if (act === 'durcir') { const s2 = semaine(); s2.assouplir = {}; s2.manques = []; enregistrer(s2); rendre(); }
       else if (act === 'assouplir') { const s2 = semaine(); s2.assouplir = { ...(s2.assouplir || {}), [a.dataset.r]: true }; enregistrer(s2); proposer(); }
     };
   }
+  // Règles assouplies cette semaine (une ancienne semaine peut encore porter « statut », qui n'est plus une règle).
+  function assouplies(s) { return Object.keys(s.assouplir || {}).filter(k => M.REGLES_DURES[k]); }
   function blocManques(s) {
     const deja = s.assouplir || {};
     const regles = Object.entries(M.REGLES_DURES).filter(([k]) => !deja[k]);
     return `<div class="alerte"><b>${s.manques.length} créneau${s.manques.length > 1 ? 'x' : ''} sans recette possible.</b>
-      ${!RECETTES.some(r => r.statut === 'validee') ? '<p>Aucune fiche n\'est encore « validée » : il faut d\'abord autoriser les fiches à valider.</p>' : '<p>Les règles éliminent trop de recettes. Laquelle assouplir pour cette semaine ?</p>'}
+      <p>Les règles éliminent trop de recettes. Laquelle assouplir pour cette semaine ?</p>
       <div class="puces">${regles.map(([k, t]) => `<button class="puce" data-a="assouplir" data-r="${k}">Assouplir : ${esc(t)}</button>`).join('')}</div>
       <p class="petit">Aucun plat n'est inventé pour combler un trou.</p></div>`;
   }
@@ -175,14 +193,14 @@
           ${mSG}${marie}${et}
           ${r.veille ? '<div class="warn">À lancer la veille (' + dureeTxt(r.duree_min) + ' de cuisson)</div>' : ''}
           ${!M.aIngredients(r) ? '<div class="warn">Pas d\'ingrédients : absent des listes de courses</div>' : ''}
-          ${r.statut !== 'validee' ? `<div class="tags">${badgeStatut(r)}</div>` : ''}`;
+          ${r.statut === 'petite_folie' ? `<div class="tags">${badgeStatut(r)}</div>` : ''}`;
       }
     }
     // Toute la carte est cliquable : la fiche si c'est une recette, sinon les actions du créneau.
-    const cible = e && e.type === 'recette' && recette(e.recette) ? `data-a="voir" data-r="${e.recette}"` : `data-a="creneau" data-c="${c.cle}"`;
+    const cible = e && e.type === 'recette' && recette(e.recette) ? `data-a="voir" data-r="${e.recette}"` : `data-a="creneau" data-c="${c.cle}" data-s="${s.debut}"`;
     return `<div class="creneau ${passe ? 'passe' : ''} ${ajd ? 'ajd' : ''} ${cr.verrou ? 'verrou' : ''}" ${cible}>
       <div class="cr-tete"><span class="cr-label">${c.label}</span><span class="cr-date">${ajd ? 'aujourd\'hui' : M.parse(date).getDate() + '/' + (M.parse(date).getMonth() + 1)}</span>
-      ${cr.verrou ? '<span class="cadenas" title="Verrouillé">🔒</span>' : ''}<button class="ib petit-btn adulte" data-a="creneau" data-c="${c.cle}" aria-label="Modifier">•••</button></div>${corps}</div>`;
+      ${cr.verrou ? '<span class="cadenas" title="Verrouillé">🔒</span>' : ''}<button class="ib petit-btn adulte" data-a="creneau" data-c="${c.cle}" data-s="${s.debut}" aria-label="Modifier">•••</button></div>${corps}</div>`;
   }
 
   function proposer() {
@@ -190,11 +208,14 @@
     const s = semaine(); const auj = aujourdhui();
     const passer = M.CRENEAUX.filter(c => M.dateCreneau(s.debut, c.cle) < auj && !M.effectif(s.creneaux[c.cle])).map(c => c.cle);
     s.graine = (s.graine || 0) + 1;
-    const p = M.proposer(RECETTES, semaines(), s, { assouplir: s.assouplir, aujourdhui: auj, passer });
+    const prec = precedente(s);
+    const p = M.proposer(RECETTES, semaines(), s, { assouplir: s.assouplir, aujourdhui: auj, passer, precedente: prec });
     s.creneaux = M.fusion(s, p.creneaux);
     s.manques = p.manques;
+    if (p.avant) { prec.creneaux = M.fusion(prec, p.avant.creneaux); enregistrer(prec); }
     enregistrer(s); rendre();
-    toast(p.manques.length ? p.manques.length + ' créneau(x) sans recette possible' : 'Menu proposé');
+    const manques = p.manques.length + (p.avant ? p.avant.manques.length : 0);
+    toast(manques ? manques + ' créneau(x) sans recette possible' : 'Menu proposé');
   }
 
   // ---------- Panier ----------
@@ -203,6 +224,7 @@
     const connus = [...new Set([...LEGUMES_BASE, ...S.get('legumes', [])])].sort((a, b) => a.localeCompare(b, 'fr'));
     const dans = new Set(s.panier.map(p => M.norm(p.nom)));
     const jours = []; for (let i = 0; i <= 7; i++) jours.push(M.ajouterJours(s.debut, i));
+    const joursSC = M.joursDebut(s.debut);
     const f = feuille(`<h2>Panier et frigo</h2>
       <p class="petit">Coche ce qu'il y a dans le panier AMAP. Les légumes saisis une fois restent dans la liste.</p>
       <div class="puces" id="leg">${connus.map(n => `<button class="puce ${dans.has(M.norm(n)) ? 'on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
@@ -210,9 +232,9 @@
       <label class="photo-btn">📷 Photo du panier<input type="file" accept="image/*" id="photo" hidden></label>
       <div id="photos">${s.panier.filter(p => p.photo).map(p => `<span class="puce on">📷 ${esc(p.nom)}</span>`).join('')}</div>
       <label class="champ">Restes du frigo<textarea id="restes" rows="2" placeholder="Ex. un fond de riz, 3 carottes">${esc(s.restes || '')}</textarea></label>
-      <label class="champ">Le menu et les courses commencent le<select id="depuis">${jours.map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
-      <p class="petit">Rien n'est proposé ni compté dans les courses avant ce jour (quand il reste un plat de la semaine d'avant, par exemple).</p>
-      <label class="champ">Passage à Supercoop<select id="supercoop">${jours.map(j => `<option value="${j}" ${j === s.supercoop ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
+      <label class="champ">Le menu et les courses commencent le<select id="depuis">${optionsDebut(s)}</select></label>
+      <p class="petit">Rien n'est proposé ni compté dans les courses avant ce jour (quand il reste un plat de la semaine d'avant, par exemple). En choisissant la veille (mardi), le menu et les courses repartent dès le mardi soir : mardi soir et mercredi midi s'ajoutent en tête du menu.</p>
+      <label class="champ">Passage à Supercoop<select id="supercoop">${joursSC.map(j => `<option value="${j}" ${j === s.supercoop ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
       <p class="petit">Les repas avant ce jour prennent leurs produits frais sur la liste Auchan.</p>
       <label class="champ">Second passage à Supercoop (facultatif)<select id="supercoop2"><option value="">Pas de second passage</option>${jours.slice(1).map(j => `<option value="${j}" ${j === s.supercoop2 ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
       <p class="petit">Les produits frais (légumes, crèmerie, viande, poisson) des repas à partir de ce jour sont mis de côté pour ce second passage, pour une meilleure fraîcheur.</p>
@@ -242,10 +264,18 @@
       f.querySelector('#photos').insertAdjacentHTML('beforeend', `<span class="puce on">📷 ${esc(nom)}</span>`);
       if (estLegume(nom)) S.set('legumes', [...new Set([...S.get('legumes', []), nom])]);
     };
+    // Courses et Supercoop le même jour : Supercoop suit le début tant qu'on ne l'a pas réglé ailleurs.
+    let debutAffiche = f.querySelector('#depuis').value;
+    f.querySelector('#depuis').onchange = e => {
+      const sc = f.querySelector('#supercoop');
+      if (sc.value === debutAffiche) sc.value = e.target.value;
+      debutAffiche = e.target.value;
+    };
     f.querySelector('#ok').onclick = () => {
-      let s2 = semaine(); s2.panier = [...sel.values()]; s2.restes = f.querySelector('#restes').value.trim(); s2.supercoop = f.querySelector('#supercoop').value; s2.supercoop2 = f.querySelector('#supercoop2').value || null;
+      let s2 = semaine(); s2.panier = [...sel.values()]; s2.restes = f.querySelector('#restes').value.trim(); s2.supercoop2 = f.querySelector('#supercoop2').value || null;
       const depuis = f.querySelector('#depuis').value;
-      if (depuis !== (s2.coursesDepuis || s2.debut)) s2 = M.commencerLe(s2, depuis, aujourdhui());
+      if (depuis !== (s2.coursesDepuis || s2.debut)) s2 = changerDebut(s2, depuis);
+      s2.supercoop = f.querySelector('#supercoop').value;
       enregistrer(s2); fermerFeuille(); rendre();
     };
   }
@@ -264,8 +294,8 @@
   }
 
   // ---------- Actions sur un créneau ----------
-  function feuilleCreneau(cle) {
-    const s = semaine(); const c = M.CRENEAUX.find(x => x.cle === cle); const cr = s.creneaux[cle];
+  function feuilleCreneau(cle, debut) {
+    const s = semaine(debut); const c = M.CRENEAUX.find(x => x.cle === cle); const cr = s.creneaux[cle];
     const e = M.effectif(cr); const date = M.dateCreneau(s.debut, cle); const passeOuAjd = date <= aujourdhui();
     const f = feuille(`<h2>${c.label}</h2><p class="petit">${M.dateCourte(date)}${c.note ? ' · ' + esc(c.note) : ''}</p>
       <div class="liste-actions">
@@ -279,10 +309,10 @@
       </div>`);
     f.onclick = ev => {
       const b = ev.target.closest('[data-x]'); if (!b) return;
-      const x = b.dataset.x; const s2 = semaine(); const cr2 = s2.creneaux[cle];
-      if (x === 'remplacer') return feuilleAlternatives(cle);
+      const x = b.dataset.x; const s2 = semaine(debut); const cr2 = s2.creneaux[cle];
+      if (x === 'remplacer') return feuilleAlternatives(cle, debut);
       if (x === 'verrou') cr2.verrou = !cr2.verrou;
-      if (x === 'deplacer') return feuilleDeplacer(cle);
+      if (x === 'deplacer') return feuilleDeplacer(cle, debut);
       if (x === 'libre') { const t = prompt('Qu\'avez-vous mangé ?', ''); if (!t) return; cr2.reel = { type: 'libre', texte: t, par: qui(), le: new Date().toISOString() }; }
       if (x === 'annuler') cr2.reel = { type: 'annule', par: qui(), le: new Date().toISOString() };
       if (x === 'retour') cr2.reel = null;
@@ -290,12 +320,12 @@
       enregistrer(s2); fermerFeuille(); rendre();
     };
   }
-  function feuilleAlternatives(cle) {
+  function feuilleAlternatives(cle, debut) {
     reglages();
-    const s = semaine(); const date = M.dateCreneau(s.debut, cle); const reel = date <= aujourdhui();
+    const s = semaine(debut); const date = M.dateCreneau(s.debut, cle); const reel = date <= aujourdhui();
     const alts = M.alternatives(RECETTES, semaines(), s, cle, { assouplir: s.assouplir });
     const ok = alts.filter(a => !a.exclusions.length), hors = alts.filter(a => a.exclusions.length);
-    const RAISON_EXCL = { statut: 'pas encore validée', recence: 'servie récemment', saison: 'hors saison', duree: 'trop longue pour ce créneau', 'hors roulement': 'hors roulement' };
+    const RAISON_EXCL = { recence: 'servie récemment', saison: 'hors saison', duree: 'trop longue pour ce créneau', 'hors roulement': 'hors roulement' };
     const ligne = a => { const r = recette(a.recette); return `<button class="alt" data-r="${r.id}"><b>${esc(r.nom)}</b><small>${esc(a.raison || '')}${a.dejaCetteSemaine ? ' · déjà dans la semaine' : ''}${a.exclusions.length ? ' · ' + a.exclusions.map(x => RAISON_EXCL[x] || x).join(', ') : ''}</small></button>`; };
     const f = feuille(`<h2>Remplacer</h2><input id="cherche" class="cherche" placeholder="Chercher une recette">
       <div id="alts">${liste()}</div>`, { grande: true });
@@ -312,22 +342,27 @@
     };
     f.onclick = ev => {
       const b = ev.target.closest('.alt'); if (!b) return;
-      const s2 = semaine(); const cr = s2.creneaux[cle];
+      const s2 = semaine(debut); const cr = s2.creneaux[cle];
       if (reel && cr.prevu && cr.prevu.recette) cr.reel = { type: 'recette', recette: b.dataset.r, par: qui(), le: new Date().toISOString() };
       else { cr.prevu = { recette: b.dataset.r, raison: 'choisi à la main' }; cr.reel = null; if (M.avantDebut(s2, cle)) cr.verrou = true; }
       enregistrer(s2); fermerFeuille(); rendre();
     };
   }
-  function feuilleDeplacer(cle) {
-    const s = semaine();
-    const f = feuille(`<h2>Déplacer vers…</h2><p class="petit">Le plat change de place avec celui du créneau choisi.</p><div class="liste-actions">${M.CRENEAUX.filter(c => c.cle !== cle).map(c => {
+  function feuilleDeplacer(cle, debut) {
+    debut = debut || ui.semaine;
+    // Tous les repas du menu affiché, y compris ceux de la veille quand le menu commence le mardi.
+    const f = feuille(`<h2>Déplacer vers…</h2><p class="petit">Le plat change de place avec celui du créneau choisi.</p><div class="liste-actions">${repasDuMenu(semaine()).filter(x => !(x.c.cle === cle && x.s.debut === debut)).map(({ s, c }) => {
       const e = M.effectif(s.creneaux[c.cle]); const n = e ? (e.type === 'recette' ? (recette(e.recette) || {}).nom : e.type === 'libre' ? e.texte : 'annulé') : 'libre';
-      return `<button data-c="${c.cle}">${c.label}<small>${esc(n)}</small></button>`; }).join('')}</div>`);
+      return `<button data-c="${c.cle}" data-s="${s.debut}">${c.label}${s.debut !== ui.semaine ? ' ' + M.parse(M.dateCreneau(s.debut, c.cle)).getDate() + '/' + (M.parse(M.dateCreneau(s.debut, c.cle)).getMonth() + 1) : ''}<small>${esc(n)}</small></button>`; }).join('')}</div>`);
     f.onclick = ev => {
       const b = ev.target.closest('[data-c]'); if (!b) return;
-      const s2 = semaine(); const a = s2.creneaux[cle], z = s2.creneaux[b.dataset.c];
-      s2.creneaux[cle] = z; s2.creneaux[b.dataset.c] = a;
-      enregistrer(s2); fermerFeuille(); rendre();
+      const s2 = semaine(debut); const s3 = b.dataset.s === debut ? s2 : semaine(b.dataset.s);
+      const a = s2.creneaux[cle], z = s3.creneaux[b.dataset.c];
+      s2.creneaux[cle] = z; s3.creneaux[b.dataset.c] = a;
+      // D'une semaine à l'autre : le plat qui passe à la veille est marqué comme proposé pour ce menu (retiré si on revient au mercredi).
+      if (s3 !== s2) for (const [sem, k] of [[s2, cle], [s3, b.dataset.c]]) { const p = sem.creneaux[k].prevu; if (p) { if (sem.debut === ui.semaine) delete p.pour; else p.pour = ui.semaine; } }
+      enregistrer(s2); if (s3 !== s2) enregistrer(s3);
+      fermerFeuille(); rendre();
     };
   }
 
@@ -364,9 +399,7 @@
   function cocheCle(s, cle) { return 'coche:' + s.debut + ':' + cle; }
   function ecranCourses() {
     const s = semaine();
-    const sCourses = { ...s, creneaux: { ...s.creneaux } };
-    if (s.coursesDepuis) for (const c of M.CRENEAUX) if (M.dateCreneau(s.debut, c.cle) < s.coursesDepuis) sCourses.creneaux[c.cle] = { prevu: null, reel: null };
-    const L = M.courses(RECETTES, sCourses, reglages());
+    const L = M.courses(RECETTES, s, reglages(), precedente(s));
     const extras = S.get('extras:' + s.debut, []);
     const mag = ui.magasin; const liste = L[mag];
     const toutes = [...liste.rayons.flatMap(r => r.lignes), ...(liste.plusTard || []).flatMap(r => r.lignes), ...liste.verifier];
@@ -382,7 +415,6 @@
         <small>${esc(l.pour.join(' · '))}${change ? ` · <b class="warn-t">coché pour ${esc(c.qte)}, il faut maintenant ${esc(l.quantite)}</b>` : ''}</small></span>
         <span class="art-q">${esc(l.quantite)}</span></label>`;
     };
-    const jours = []; for (let i = 0; i <= 7; i++) jours.push(M.ajouterJours(s.debut, i));
     $('#main').innerHTML = `
       <div class="hdr"><div><div class="kick">Courses · semaine du ${esc(M.dateCourte(s.debut))}</div><h1>${M.MAGASINS[mag]}</h1></div><span class="compte">${reste} à prendre</span></div>
       <div class="onglets"><button class="${mag === 'auchan' ? 'on' : ''}" data-m="auchan">Auchan Drive</button><button class="${mag === 'supercoop' ? 'on' : ''}" data-m="supercoop">Supercoop</button></div>
@@ -398,7 +430,7 @@
       ${L.maison.length && mag === 'supercoop' ? `<h3 class="rayon">Déjà à la maison (panier)</h3><div class="carte serre">${L.maison.map(m => `<div class="art"><span class="art-n">${esc(m.nom)}<small>${esc(m.pour.join(' · '))}</small></span></div>`).join('')}</div>` : ''}
       <div class="pied-courses">
         <button class="btn plein" id="copier">Copier la liste ${mag === 'auchan' ? 'pour le drive' : ''}</button>
-        <label class="champ petit adulte">Compter les repas à partir du (le menu commence ce jour-là)<select id="depuis">${jours.map(j => `<option value="${j}" ${j === (s.coursesDepuis || s.debut) ? 'selected' : ''}>${M.dateCourte(j)}</option>`).join('')}</select></label>
+        <label class="champ petit adulte">Compter les repas à partir du (le menu commence ce jour-là)<select id="depuis">${optionsDebut(s)}</select></label>
         <p class="petit">Les cases cochées sont gardées sur le téléphone même sans réseau, et partagées dès qu'il revient.</p>
       </div>`;
     const main = $('#main');
@@ -412,7 +444,7 @@
     main.onchange = e => {
       const cb = e.target.closest('input[type=checkbox][data-k]');
       if (cb) { S.set(cocheCle(s, cb.dataset.k), cb.checked ? { ok: true, qte: cb.dataset.q || null, nom: cb.dataset.n || null, par: qui() } : null); cb.closest('.art').classList.toggle('fait', cb.checked); majCompte(); return; }
-      if (e.target.id === 'depuis') { enregistrer(M.commencerLe(semaine(), e.target.value, aujourdhui())); rendre(); }
+      if (e.target.id === 'depuis') { enregistrer(changerDebut(semaine(), e.target.value)); rendre(); }
     };
     const ajoutExtra = () => { const v = $('#extra').value.trim(); if (!v) return; S.set('extras:' + s.debut, [...S.get('extras:' + s.debut, []), { id: Date.now().toString(36), mag, nom: v }]); rendre(); };
     $('#plusextra').onclick = ajoutExtra; $('#extra').onkeydown = e => { if (e.key === 'Enter') ajoutExtra(); };
@@ -435,7 +467,7 @@
     const aValider = compte('a_valider');
     $('#main').innerHTML = `
       <div class="hdr"><div><div class="kick">${RECETTES.length} fiches</div><h1>Recettes</h1></div></div>
-      ${aValider ? `<div class="info">${aValider} fiche${aValider > 1 ? 's' : ''} à valider. Ouvre-la, relis, et donne ton avis : Etienne le transmet à Claude, qui met la fiche à jour.</div>` : ''}
+      ${aValider ? `<div class="info">${aValider} fiche${aValider > 1 ? 's' : ''} à valider (elles sont déjà proposées au menu). Ouvre-la, relis, et donne ton avis : Etienne le transmet à Claude, qui met la fiche à jour.</div>` : ''}
       <input class="cherche" id="cherche" placeholder="Chercher (nom, ingrédient…)" value="${esc(ui.recherche)}">
       <div class="puces defile">${filtres.map(([k, t, n]) => `<button class="puce ${ui.filtre === k ? 'on' : ''}" data-f="${k}">${t} <span>${n}</span></button>`).join('')}</div>
       <div class="liste-recettes">${liste.map(r => {

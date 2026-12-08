@@ -9,7 +9,7 @@ L'`id` (`r001`, `r002`…) est définitif : on ne le change jamais, même si la 
 |---|---|
 | `id` | `rNNN`, jamais réutilisé |
 | `nom` | texte |
-| `statut` | `validee` (entre dans le roulement) · `a_valider` (fiche à relire par Etienne) · `a_tester` · `petite_folie` (hors roulement) · `ecartee` |
+| `statut` | `validee` · `a_valider` (fiche à relire par Etienne) · `a_tester` (ces trois statuts sont proposés au menu de la même façon) · `petite_folie` (hors roulement) · `ecartee` |
 | `redaction` | `source` (transcrite d'une capture, d'un lien ou d'une recette famille) · `claude` (version standard rédigée par Claude, à valider) |
 | `a_completer` | liste de ce qui manque ou a été estimé, ex. `["quantités estimées pour 5", "temps de cuisson"]` |
 | `choisie_par`, `origine`, `categorie` | texte. Catégories : `Comfort food`, `Plat complet rapide`, `Classique familial`, `Recette du monde`, `Soupe / léger` |

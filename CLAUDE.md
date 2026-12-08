@@ -43,6 +43,7 @@ Quand tu rédiges une fiche à partir d'une source, tu transcris ce qui s'y trou
 - **Renommer une recette** : changer `nom` seulement. L'id et le dossier restent (le dossier peut être renommé si on garde le préfixe `rNNN-`).
 - **Panier de la semaine** : il se saisit dans l'appli (onglet Semaine > Panier), pas ici. Si Etienne envoie une photo du panier ici, lui dire ce que tu y vois pour qu'il le coche, ou le saisir toi-même seulement si l'accès Supabase est configuré dans la conversation.
 - **Changer une règle du menu** : `js/moteur.js` (`exclusions` pour les règles dures, `noter` pour les préférences). Ajouter le cas dans `test/run.mjs`.
+- **Le statut d'une fiche ne freine pas le menu** (décision d'Etienne, 08/12/2026) : toute recette non écartée (et hors « petite folie ») est proposée, validée ou non. Les notes servent à voir ce qu'on préfère. Ne pas remettre de règle « seulement les validées ».
 
 ## Historique et délai entre deux passages
 
@@ -56,7 +57,7 @@ Rôles : Etienne et Marie font tout ; Emma, Diego et Billie (comptes « enfants 
 
 Habituels des courses (goûters, petit-déj : brioche, gros yaourts, fromage blanc au lait de montagne) : clé `habituels`, ajoutés à chaque semaine ; `habituels-retires:<mercredi>` pour ceux enlevés une semaine. Réglables dans Plus.
 
-Clés : `semaine:<mercredi>` (panier, créneaux `prevu` / `reel` / `verrou`, jour Supercoop, `coursesDepuis` = jour où commencent le menu et les courses quand on finit d'abord un plat de la semaine d'avant : rien n'est proposé ni compté avant, réglable dans Panier ou en bas des Courses), `coche:<mercredi>:<magasin>:<ingrédient>`, `extras:<mercredi>`, `note:<id>:<prénom>` (une note par personne ; l'ancienne `note:<id>` partagée est rattachée à son auteur), `avis:<id>`, `legumes`, `photo:<id>`, `reglages`.
+Clés : `semaine:<mercredi>` (panier, créneaux `prevu` / `reel` / `verrou`, jour Supercoop, `coursesDepuis` = jour où commencent le menu et les courses quand on finit d'abord un plat de la semaine d'avant : rien n'est proposé ni compté avant, réglable dans Panier ou en bas des Courses ; il peut aussi valoir la veille, le mardi, quand on repart plus tôt : le mardi soir et le mercredi midi, qui restent des créneaux de la semaine d'avant, s'affichent alors en tête du menu et comptent dans ses courses, leurs plats proposés portent `prevu.pour = <mercredi>`), `coche:<mercredi>:<magasin>:<ingrédient>`, `extras:<mercredi>`, `note:<id>:<prénom>` (une note par personne ; l'ancienne `note:<id>` partagée est rattachée à son auteur), `avis:<id>`, `legumes`, `photo:<id>`, `reglages`.
 
 ## Agir directement sur les données de l'appli
 

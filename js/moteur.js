@@ -111,8 +111,9 @@
   }
 
   // ---------- Proposition de menu ----------
+  // Le statut d'une fiche (validée, à valider, à tester) n'est pas une règle : toute recette non écartée peut être proposée.
+  // Les notes de la famille servent à voir ce qu'on préfère, pas à autoriser un plat.
   const REGLES_DURES = {
-    statut: 'Seulement les recettes validées',
     recence: 'Pas servie récemment',
     saison: 'De saison',
     duree: 'Durée adaptée au créneau (25 min le mercredi soir, plats de plus de 2 h le dimanche midi seulement)'
@@ -125,7 +126,6 @@
     const out = [];
     const date = dateCreneau(ctx.semaine.debut, cre.cle);
     if (!estMangeable(r) || r.statut === 'petite_folie') out.push('hors roulement');
-    if (r.statut !== 'validee' && !ctx.assouplir.statut) out.push('statut');
     const der = derniereAvant(ctx.hist, r.id, date, ctx.semaine.debut);
     if (der && ecartJours(der, date) < ctx.recence && !ctx.assouplir.recence) out.push('recence');
     if (!deSaison(r, date) && !ctx.assouplir.saison) out.push('saison');
@@ -217,7 +217,6 @@
     }
     // Pénalités quand on a assoupli une règle
     const ex = exclusions(r, cre, { ...ctx, assouplir: {} });
-    if (ex.includes('statut')) score -= 0.5;
     if (ex.includes('saison')) { score -= 3; raisons.push('hors saison'); }
     if (ex.includes('recence')) { score -= 4; }
     if (ex.includes('duree')) { score -= 2; raisons.push(r.duree_min ? r.duree_min + ' min' : 'durée inconnue'); }
@@ -248,9 +247,37 @@
 
   /** Créneaux d'avant le début du menu : la semaine commence plus tard (on finit d'abord ce qui reste), réglage `coursesDepuis`. */
   function avantDebut(semaine, cle) { return !!semaine.coursesDepuis && dateCreneau(semaine.debut, cle) < semaine.coursesDepuis; }
-  /** Fixe le jour où commencent le menu et les courses. Les plats seulement proposés avant ce jour sont retirés (pas les verrouillés, corrigés ou passés). */
+  /**
+   * Menu commencé la veille (le mardi, exceptionnellement) : les repas de la semaine d'avant qui tombent à partir de ce jour
+   * (mardi soir, mercredi midi) font partie de ce menu et de ces courses. Ils restent rangés dans la semaine d'avant
+   * (un repas = un seul créneau, pour l'historique). Renvoie leurs clés, [] en temps normal.
+   */
+  function creneauxAvances(semaine) {
+    if (!semaine.coursesDepuis || semaine.coursesDepuis >= semaine.debut) return [];
+    const prec = ajouterJours(semaine.debut, -7);
+    return CRENEAUX.filter(c => dateCreneau(prec, c.cle) >= semaine.coursesDepuis).map(c => c.cle);
+  }
+  /** Jours possibles pour commencer le menu et les courses : de la veille (mardi) au mercredi suivant. */
+  function joursDebut(debut) { const j = []; for (let i = -1; i <= 7; i++) j.push(ajouterJours(debut, i)); return j; }
+  /**
+   * Quand le début du menu change et ne couvre plus certains repas de la semaine d'avant : retire de celle-ci les plats
+   * qui n'avaient été proposés que pour ce menu (pas les verrouillés ni les corrigés). Renvoie la semaine d'avant modifiée, ou null.
+   */
+  function libererAvances(precedente, avant, apres) {
+    const garde = new Set(creneauxAvances(apres)); let change = false;
+    const p = { ...precedente, creneaux: { ...precedente.creneaux } };
+    for (const cle of creneauxAvances(avant)) {
+      const cr = p.creneaux[cle];
+      if (garde.has(cle) || !cr || !cr.prevu || cr.prevu.pour !== avant.debut || cr.verrou || cr.reel) continue;
+      p.creneaux[cle] = { ...cr, prevu: null }; change = true;
+    }
+    return change ? p : null;
+  }
+  /** Fixe le jour où commencent le menu et les courses. Les plats seulement proposés avant ce jour sont retirés (pas les verrouillés, corrigés ou passés).
+   *  Le passage à Supercoop suit s'il était réglé sur l'ancien début (courses et Supercoop le même jour). */
   function commencerLe(semaine, date, aujourdhui) {
     const s = { ...semaine, coursesDepuis: date, creneaux: { ...semaine.creneaux } };
+    if ((semaine.supercoop || semaine.debut) === (semaine.coursesDepuis || semaine.debut)) s.supercoop = date;
     for (const c of CRENEAUX) {
       const cr = s.creneaux[c.cle];
       if (cr && cr.prevu && avantDebut(s, c.cle) && !fige(semaine, c.cle, aujourdhui)) s.creneaux[c.cle] = { ...cr, prevu: null };
@@ -262,29 +289,54 @@
   /**
    * Propose le menu pour les créneaux non figés. Rien n'est proposé avant le début du menu (`coursesDepuis`). Ne modifie pas `semaine`, renvoie
    * { creneaux: {cle: {recette, raison}|null}, manques: [cle], bilan: [texte] }.
+   * Si le menu commence la veille (mardi) et que `options.precedente` (la semaine d'avant) est fournie, propose aussi ses repas
+   * concernés : `avant: { debut, creneaux, manques }`, à fusionner dans la semaine d'avant.
    */
   function proposer(recettes, semaines, semaine, options) {
     options = options || {};
+    const prec0 = options.precedente;
+    const avances = prec0 ? creneauxAvances(semaine) : [];
+    if (!avances.length) return remplir(recettes, semaines, semaine, options);
+    const auj = options.aujourdhui;
+    // 1. Les repas de la semaine d'avant, notés avec le panier de ce menu (c'est lui que les courses déduisent).
+    const prec = completer({ ...prec0, creneaux: { ...prec0.creneaux }, panier: semaine.panier, graine: semaine.graine, coursesDepuis: null });
+    const figes = CRENEAUX.filter(c => fige(semaine, c.cle, auj)).map(c => effectif(semaine.creneaux[c.cle])).filter(e => e && e.type === 'recette').map(e => e.recette);
+    const a = remplir(recettes, semaines, prec, {
+      assouplir: options.assouplir, aujourdhui: auj, seulement: avances, eviter: figes, pour: semaine.debut,
+      passer: avances.filter(cle => auj && dateCreneau(prec.debut, cle) < auj && !effectif(prec.creneaux[cle]))
+    });
+    // 2. La semaine elle-même, en tenant compte de ce qui vient d'être choisi.
+    const maj = { ...prec0, creneaux: fusion(completer({ ...prec0, creneaux: { ...prec0.creneaux } }), a.creneaux) };
+    const servis = avances.map(cle => effectif(maj.creneaux[cle])).filter(e => e && e.type === 'recette').map(e => e.recette);
+    const p = remplir(recettes, semaines.filter(s => s.debut !== maj.debut).concat([maj]), semaine, { ...options, eviter: servis });
+    return { ...p, avant: { debut: maj.debut, creneaux: a.creneaux, manques: a.manques } };
+  }
+
+  /** Remplit une semaine. `seulement` : ne toucher qu'à ces créneaux (les autres comptent comme fixés) ; `eviter` : recettes déjà prises ailleurs. */
+  function remplir(recettes, semaines, semaine, options) {
     const ctx = contexte(recettes, semaines, semaine, options.assouplir);
+    const seul = options.seulement ? new Set(options.seulement) : null;
+    const libre = c => (!seul || seul.has(c.cle)) && !fige(semaine, c.cle, options.aujourdhui);
     const choisis = {};
     for (const c of CRENEAUX) {
       const e = effectif(semaine.creneaux[c.cle]);
-      if (fige(semaine, c.cle, options.aujourdhui) && e && e.type === 'recette') choisis[c.cle] = e.recette;
+      if (!libre(c) && e && e.type === 'recette') choisis[c.cle] = e.recette;
     }
     const res = {}; const manques = [];
     // Ordre de remplissage : créneaux contraints d'abord, puis la semaine dans l'ordre.
     // Avant le début du menu : on ne propose rien, et un plat seulement proposé est retiré.
-    for (const c of CRENEAUX) if (avantDebut(semaine, c.cle) && !fige(semaine, c.cle, options.aujourdhui)) res[c.cle] = null;
-    const ordre = CRENEAUX.filter(c => !fige(semaine, c.cle, options.aujourdhui) && !avantDebut(semaine, c.cle) && !(options.passer || []).includes(c.cle))
+    for (const c of CRENEAUX) if (avantDebut(semaine, c.cle) && libre(c)) res[c.cle] = null;
+    const ordre = CRENEAUX.filter(c => libre(c) && !avantDebut(semaine, c.cle) && !(options.passer || []).includes(c.cle))
       .sort((a, b) => (b.besoin ? 1 : 0) - (a.besoin ? 1 : 0) || CRENEAUX.indexOf(a) - CRENEAUX.indexOf(b));
     for (const c of ordre) {
-      const pris = new Set(Object.values(choisis));
+      const pris = new Set([...Object.values(choisis), ...(options.eviter || [])]);
       const cands = recettes.filter(r => !pris.has(r.id) && exclusions(r, c, ctx).length === 0)
         .map(r => ({ r, ...noter(r, c, ctx, { ...choisis, [c.cle]: r.id }) }))
         .sort((a, b) => b.score - a.score || (a.r.id < b.r.id ? -1 : 1));
       if (!cands.length) { res[c.cle] = null; manques.push(c.cle); continue; }
       choisis[c.cle] = cands[0].r.id;
       res[c.cle] = { recette: cands[0].r.id, raison: cands[0].raison || 'meilleur choix restant' };
+      if (options.pour) res[c.cle].pour = options.pour;
     }
     return { creneaux: res, manques, bilan: bilan(recettes, { ...semaine, creneaux: fusion(semaine, res) }) };
   }
@@ -422,8 +474,10 @@
    * Calcule les deux listes. Renvoie
    * { auchan: {rayons: [{rayon, lignes}], verifier: []}, supercoop: {...}, maison: [], sansIngredients: [recette], plats: n }
    * Chaque ligne : { cle, nom, quantite, rayon, magasin, pour: [plats], avance: bool }
+   * Les repas d'avant le début du menu (`coursesDepuis`) ne comptent pas. Si le menu commence la veille (mardi),
+   * les repas concernés de `precedente` (la semaine d'avant) comptent.
    */
-  function courses(recettes, semaine, reglages) {
+  function courses(recettes, semaine, reglages, precedente) {
     reglages = reglages || {};
     const parId = {}; for (const r of recettes) parId[r.id] = r;
     const politique = { ...MAGASIN_PAR_RAYON, ...(reglages.magasinParRayon || {}) };
@@ -431,13 +485,15 @@
     const supercoopDate = semaine.supercoop || semaine.debut;
     const second = semaine.supercoop2 && semaine.supercoop2 > supercoopDate ? semaine.supercoop2 : null;
     const groupes = {}; const maison = {}; const sansIngredients = []; let plats = 0;
-    for (const c of CRENEAUX) {
-      const e = effectif(semaine.creneaux[c.cle]);
+    const repas = [];
+    if (precedente) for (const cle of creneauxAvances(semaine)) repas.push({ cle, cr: precedente.creneaux[cle], date: dateCreneau(precedente.debut, cle) });
+    for (const c of CRENEAUX) if (!avantDebut(semaine, c.cle)) repas.push({ cle: c.cle, cr: semaine.creneaux[c.cle], date: dateCreneau(semaine.debut, c.cle) });
+    for (const { cle: creneau, cr, date } of repas) {
+      const e = effectif(cr);
       if (!e || e.type !== 'recette') continue;
       const r = parId[e.recette]; if (!r) continue;
       plats++;
-      if (!aIngredients(r)) { sansIngredients.push({ recette: r, creneau: c.cle }); continue; }
-      const date = dateCreneau(semaine.debut, c.cle);
+      if (!aIngredients(r)) { sansIngredients.push({ recette: r, creneau }); continue; }
       for (const i of ingredientsDuPlat(r)) {
         const n = norm(i.nom);
         if (panier.has(n)) { (maison[n] = maison[n] || { nom: i.nom, pour: new Set() }).pour.add(r.nom); continue; }
@@ -501,7 +557,7 @@
   globalThis.Moteur = {
     CRENEAUX, REGLES_DURES, RAYONS, MAGASINS, MAGASIN_PAR_RAYON, ORDRE_RAYONS, JOURS,
     setRecence, ymd, parse, ajouterJours, completer, semaineParDefaut, ecartJours, debutSemaine, dateCreneau, dateCourte, semaineVide, saisonDe, deSaison,
-    norm, effectif, historique, FAMILLES, legumesUtilises, exclusions, proposer, alternatives, bilan, fusion, avantDebut, commencerLe,
+    norm, effectif, historique, FAMILLES, legumesUtilises, exclusions, proposer, alternatives, bilan, fusion, avantDebut, commencerLe, creneauxAvances, joursDebut, libererAvances,
     ingredientsDuPlat, additionner, texteQuantite, courses, texteListe, aIngredients
   };
 })();

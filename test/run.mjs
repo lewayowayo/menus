@@ -13,8 +13,8 @@ let ok = 0, ko = 0;
 const t = (nom, cond, detail) => { if (cond) { ok++; } else { ko++; console.error('✗ ' + nom + (detail ? ' : ' + detail : '')); } };
 const nom = id => (R.find(r => r.id === id) || {}).nom;
 
-// Toutes les recettes autorisées (aucune n'est encore validée au départ).
-const ASSOUPLIR = { statut: true };
+// Aucune règle assouplie : le statut des fiches (validée ou non) n'empêche pas de les proposer.
+const ASSOUPLIR = {};
 
 // --- Semaine du 18/11 : panier réel
 const s = M.semaineVide('2026-11-18');
@@ -136,6 +136,48 @@ sC.creneaux.mer_soir.prevu = { recette: 'r001' }; sC.creneaux.jeu_soir.prevu = {
 const sC2 = M.commencerLe(sC, '2026-12-04', '2026-12-03');
 t('changer le début : jeudi (aujourd\'hui) vidé, mercredi (passé) et vendredi gardés', sC2.coursesDepuis === '2026-12-04' && !sC2.creneaux.jeu_soir.prevu && !!sC2.creneaux.mer_soir.prevu && !!sC2.creneaux.ven_soir.prevu);
 t('changer le début ne modifie pas la semaine d\'origine', !!sC.creneaux.jeu_soir.prevu && !sC.coursesDepuis);
+
+// --- Le statut d'une fiche n'est pas un critère : une fiche « à valider » ou « à tester » est proposée comme les autres
+const sS = M.semaineVide('2026-11-18');
+const pS = M.proposer(R, [], sS, {});
+t('menu complet sans rien assouplir', Object.values(pS.creneaux).filter(Boolean).length === 10 && pS.manques.length === 0, JSON.stringify(pS.manques));
+t('des fiches non validées sont proposées', Object.values(pS.creneaux).some(x => parId[x.recette].statut !== 'validee'));
+t('« validée » n\'est plus une règle', !('statut' in M.REGLES_DURES) && M.alternatives(R, [], sS, 'jeu_soir', {}).every(a => !a.exclusions.includes('statut')));
+t('les écartées et les petites folies restent hors du menu', Object.values(pS.creneaux).every(x => !['ecartee', 'petite_folie'].includes(parId[x.recette].statut)));
+
+// --- Menu commencé la veille (mardi) : mardi soir et mercredi midi de la semaine d'avant en font partie
+t('jours de début : du mardi (veille) au mercredi suivant', M.joursDebut('2026-12-09')[0] === '2026-12-08' && M.joursDebut('2026-12-09').length === 9 && M.joursDebut('2026-12-09')[8] === '2026-12-16');
+const sA = M.semaineVide('2026-12-02');
+sA.creneaux.lun_soir.prevu = { recette: 'r001' }; sA.creneaux.mar_soir.prevu = { recette: 'r040', raison: 'prévu la semaine d\'avant' };
+const sM0 = M.semaineVide('2026-12-09');
+t('début normal : aucun repas de la veille', M.creneauxAvances(sM0).length === 0);
+const sM = M.commencerLe(sM0, '2026-12-08', '2026-12-08');
+t('début mardi : mardi soir et mercredi midi rattachés', M.creneauxAvances(sM).join() === 'mar_soir,mer_midi');
+t('début mardi : Supercoop suit le même jour', sM.supercoop === '2026-12-08');
+const pM = M.proposer(R, [sA], sM, { aujourdhui: '2026-12-08', precedente: sA });
+t('début mardi : 2 repas de la veille + 10 de la semaine', !!pM.avant && Object.values(pM.avant.creneaux).filter(Boolean).length === 2 && Object.values(pM.creneaux).filter(Boolean).length === 10, JSON.stringify(pM.avant));
+t('début mardi : mardi soir (aujourd\'hui) reproposé et marqué pour ce menu', !!pM.avant.creneaux.mar_soir && pM.avant.creneaux.mar_soir.pour === '2026-12-09' && !pM.creneaux.mer_soir.pour);
+const idsM = [...Object.values(pM.avant.creneaux), ...Object.values(pM.creneaux)].map(x => x.recette);
+t('début mardi : pas de doublon sur les 12 repas, ni avec lundi', new Set(idsM).size === 12 && !idsM.includes('r001'), idsM.join());
+t('début mardi : la semaine d\'avant n\'est pas modifiée', sA.creneaux.mar_soir.prevu.recette === 'r040' && !sA.creneaux.mer_midi.prevu);
+const sA2 = { ...sA, creneaux: M.fusion(sA, pM.avant.creneaux) };
+sM.creneaux = M.fusion(sM, pM.creneaux);
+t('début mardi : lundi soir (passé) pas touché', sA2.creneaux.lun_soir.prevu.recette === 'r001');
+const LM = M.courses(R, sM, {}, sA2);
+t('début mardi : 12 plats dans les courses', LM.plats === 12, String(LM.plats));
+t('sans la semaine d\'avant : 10 plats', M.courses(R, sM, {}).plats === 10);
+t('début mardi : rien n\'est reporté sur Auchan « en avance »', !LM.auchan.rayons.flatMap(r => r.lignes).some(l => l.avance));
+const sAv = JSON.parse(JSON.stringify(sA)); sAv.creneaux.mar_soir = { prevu: { recette: 'r040' }, reel: null, verrou: true };
+const pV = M.proposer(R, [sAv], sM0.coursesDepuis ? sM0 : M.commencerLe(sM0, '2026-12-08', '2026-12-08'), { aujourdhui: '2026-12-08', precedente: sAv });
+t('début mardi : un mardi soir verrouillé reste, et n\'est pas reproposé dans la semaine', !('mar_soir' in pV.avant.creneaux) && !Object.values(pV.creneaux).some(x => x.recette === 'r040'));
+// Retour au mercredi : les plats proposés pour ce menu quittent la semaine d'avant
+const sRet = M.commencerLe(sM, '2026-12-09', '2026-12-08');
+const lib = M.libererAvances(sA2, sM, sRet);
+t('retour au mercredi : mardi soir et mercredi midi proposés sont retirés', !!lib && !lib.creneaux.mar_soir.prevu && !lib.creneaux.mer_midi.prevu && lib.creneaux.lun_soir.prevu.recette === 'r001');
+t('retour au mercredi : Supercoop revient au mercredi', sRet.supercoop === '2026-12-09' && M.creneauxAvances(sRet).length === 0);
+t('retour au mercredi : un plat choisi à la main reste', M.libererAvances(sAv, sM, sRet) === null);
+const sSC = M.semaineVide('2026-12-09'); sSC.supercoop = '2026-12-11';
+t('Supercoop réglé un autre jour : ne suit pas le début', M.commencerLe(sSC, '2026-12-08', '2026-12-08').supercoop === '2026-12-11');
 
 // --- Règles famille
 t('aucun saumon, thon, aubergine', !R.some(r => JSON.stringify(r.ingredients).match(/saumon|"thon|aubergine/i)));
