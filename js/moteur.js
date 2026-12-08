@@ -221,7 +221,10 @@
     if (ex.includes('recence')) { score -= 4; }
     if (ex.includes('duree')) { score -= 2; raisons.push(r.duree_min ? r.duree_min + ' min' : 'durée inconnue'); }
     if (!aIngredients(r)) score -= 1;
-    // Petite variation reproductible pour « relancer »
+    // Relancer = « j'en veux d'autres » : les plats déjà proposés cette semaine et refusés (relancés) passent après les autres.
+    const vu = (ctx.vus || {})[r.id];
+    if (vu) score -= 5 * vu;
+    // Petite variation reproductible pour départager
     score += hash(r.id + ':' + cre.cle + ':' + (ctx.semaine.graine || 0)) * 0.9;
     return { score, raison: raisons.slice(0, 3).join(', ') };
   }
@@ -288,7 +291,9 @@
 
   /**
    * Propose le menu pour les créneaux non figés. Rien n'est proposé avant le début du menu (`coursesDepuis`). Ne modifie pas `semaine`, renvoie
-   * { creneaux: {cle: {recette, raison}|null}, manques: [cle], bilan: [texte] }.
+   * { creneaux: {cle: {recette, raison}|null}, manques: [cle], bilan: [texte], vus: {id: n} }.
+   * Relancer change vraiment le menu : les plats proposés qu'on relance sont comptés dans `vus` (à ranger dans `semaine.vus`)
+   * et passent après ceux qu'on n'a pas encore vus. Les créneaux verrouillés, corrigés ou passés ne bougent pas.
    * Si le menu commence la veille (mardi) et que `options.precedente` (la semaine d'avant) est fournie, propose aussi ses repas
    * concernés : `avant: { debut, creneaux, manques }`, à fusionner dans la semaine d'avant.
    */
@@ -301,6 +306,7 @@
     // 1. Les repas de la semaine d'avant, notés avec le panier de ce menu (c'est lui que les courses déduisent).
     const prec = completer({ ...prec0, creneaux: { ...prec0.creneaux }, panier: semaine.panier, graine: semaine.graine, coursesDepuis: null });
     const figes = CRENEAUX.filter(c => fige(semaine, c.cle, auj)).map(c => effectif(semaine.creneaux[c.cle])).filter(e => e && e.type === 'recette').map(e => e.recette);
+    prec.vus = semaine.vus;
     const a = remplir(recettes, semaines, prec, {
       assouplir: options.assouplir, aujourdhui: auj, seulement: avances, eviter: figes, pour: semaine.debut,
       passer: avances.filter(cle => auj && dateCreneau(prec.debut, cle) < auj && !effectif(prec.creneaux[cle]))
@@ -308,7 +314,7 @@
     // 2. La semaine elle-même, en tenant compte de ce qui vient d'être choisi.
     const maj = { ...prec0, creneaux: fusion(completer({ ...prec0, creneaux: { ...prec0.creneaux } }), a.creneaux) };
     const servis = avances.map(cle => effectif(maj.creneaux[cle])).filter(e => e && e.type === 'recette').map(e => e.recette);
-    const p = remplir(recettes, semaines.filter(s => s.debut !== maj.debut).concat([maj]), semaine, { ...options, eviter: servis });
+    const p = remplir(recettes, semaines.filter(s => s.debut !== maj.debut).concat([maj]), { ...semaine, vus: a.vus }, { ...options, eviter: servis });
     return { ...p, avant: { debut: maj.debut, creneaux: a.creneaux, manques: a.manques } };
   }
 
@@ -322,6 +328,13 @@
       const e = effectif(semaine.creneaux[c.cle]);
       if (!libre(c) && e && e.type === 'recette') choisis[c.cle] = e.recette;
     }
+    // Les plats seulement proposés qu'on est en train de relancer : déjà vus une fois de plus.
+    const vus = { ...(semaine.vus || {}) };
+    for (const c of CRENEAUX) {
+      const cr = semaine.creneaux[c.cle];
+      if (libre(c) && cr && cr.prevu && cr.prevu.recette) vus[cr.prevu.recette] = (vus[cr.prevu.recette] || 0) + 1;
+    }
+    ctx.vus = vus;
     const res = {}; const manques = [];
     // Ordre de remplissage : créneaux contraints d'abord, puis la semaine dans l'ordre.
     // Avant le début du menu : on ne propose rien, et un plat seulement proposé est retiré.
@@ -338,7 +351,7 @@
       res[c.cle] = { recette: cands[0].r.id, raison: cands[0].raison || 'meilleur choix restant' };
       if (options.pour) res[c.cle].pour = options.pour;
     }
-    return { creneaux: res, manques, bilan: bilan(recettes, { ...semaine, creneaux: fusion(semaine, res) }) };
+    return { creneaux: res, manques, vus, bilan: bilan(recettes, { ...semaine, creneaux: fusion(semaine, res) }) };
   }
 
   function fusion(semaine, res) {

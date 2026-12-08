@@ -179,6 +179,20 @@ t('retour au mercredi : un plat choisi à la main reste', M.libererAvances(sAv, 
 const sSC = M.semaineVide('2026-12-09'); sSC.supercoop = '2026-12-11';
 t('Supercoop réglé un autre jour : ne suit pas le début', M.commencerLe(sSC, '2026-12-08', '2026-12-08').supercoop === '2026-12-11');
 
+// --- Relancer un menu complet en propose vraiment un autre (sauf les créneaux verrouillés)
+let sN = M.semaineVide('2026-11-18');
+const menu = x => M.CRENEAUX.map(c => x.creneaux[c.cle].prevu && x.creneaux[c.cle].prevu.recette);
+const relance = x => { const y = { ...x, graine: (x.graine || 0) + 1 }; const q = M.proposer(R, [], y, {}); y.creneaux = M.fusion(y, q.creneaux); y.vus = q.vus; y.manques = q.manques; return y; };
+sN = relance(sN); const m1 = menu(sN);
+t('premier menu : rien de « déjà vu »', Object.keys(sN.vus).length === 0);
+sN.creneaux.sam_soir.verrou = true;
+sN = relance(sN); const m2 = menu(sN);
+t('relancer : les 9 plats non verrouillés changent', m2.filter((id, i) => id !== m1[i]).length === 9 && !m2.some((id, i) => i !== 4 && m1.includes(id)), m2.join());
+t('relancer : le plat verrouillé reste', m2[4] === m1[4] && !sN.vus[m1[4]]);
+t('relancer : menu complet', sN.manques.length === 0 && m2.every(Boolean));
+sN = relance(sN); const m3 = menu(sN);
+t('relancer encore : ni le premier ni le deuxième menu', !m3.some((id, i) => i !== 4 && (m1.includes(id) || m2.includes(id))), m3.join());
+
 // --- Règles famille
 t('aucun saumon, thon, aubergine', !R.some(r => JSON.stringify(r.ingredients).match(/saumon|"thon|aubergine/i)));
 

@@ -212,6 +212,7 @@
     const p = M.proposer(RECETTES, semaines(), s, { assouplir: s.assouplir, aujourdhui: auj, passer, precedente: prec });
     s.creneaux = M.fusion(s, p.creneaux);
     s.manques = p.manques;
+    s.vus = p.vus;
     if (p.avant) { prec.creneaux = M.fusion(prec, p.avant.creneaux); enregistrer(prec); }
     enregistrer(s); rendre();
     const manques = p.manques.length + (p.avant ? p.avant.manques.length : 0);
