@@ -487,6 +487,7 @@
    * Calcule les deux listes. Renvoie
    * { auchan: {rayons: [{rayon, lignes}], verifier: []}, supercoop: {...}, maison: [], sansIngredients: [recette], plats: n }
    * Chaque ligne : { cle, nom, quantite, rayon, magasin, pour: [plats], avance: bool }
+   * `reglages.magasinParProduit` = { <nom normalisé>: { mag, nom } } : produits basculés à la main d'une liste à l'autre.
    * Les repas d'avant le début du menu (`coursesDepuis`) ne comptent pas. Si le menu commence la veille (mardi),
    * les repas concernés de `precedente` (la semaine d'avant) comptent.
    */
@@ -494,6 +495,7 @@
     reglages = reglages || {};
     const parId = {}; for (const r of recettes) parId[r.id] = r;
     const politique = { ...MAGASIN_PAR_RAYON, ...(reglages.magasinParRayon || {}) };
+    const parProduit = reglages.magasinParProduit || {};
     const panier = new Set((semaine.panier || []).map(p => norm(p.nom)));
     const supercoopDate = semaine.supercoop || semaine.debut;
     const second = semaine.supercoop2 && semaine.supercoop2 > supercoopDate ? semaine.supercoop2 : null;
@@ -510,7 +512,8 @@
       for (const i of ingredientsDuPlat(r)) {
         const n = norm(i.nom);
         if (panier.has(n)) { (maison[n] = maison[n] || { nom: i.nom, pour: new Set() }).pour.add(r.nom); continue; }
-        let mag = i.magasin || politique[i.rayon] || 'auchan';
+        // Un produit basculé à la main dans Courses (`magasinParProduit`) prime sur la fiche et sur le rayon.
+        let mag = (parProduit[n] && parProduit[n].mag) || i.magasin || politique[i.rayon] || 'auchan';
         let avance = false;
         if (mag === 'supercoop' && date < supercoopDate && !i.placard) { mag = 'auchan'; avance = true; }
         const tard = mag === 'supercoop' && second && date >= second && !i.placard && RAYONS_FRAIS.includes(i.rayon);

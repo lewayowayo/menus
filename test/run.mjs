@@ -193,6 +193,21 @@ t('relancer : menu complet', sN.manques.length === 0 && m2.every(Boolean));
 sN = relance(sN); const m3 = menu(sN);
 t('relancer encore : ni le premier ni le deuxième menu', !m3.some((id, i) => i !== 4 && (m1.includes(id) || m2.includes(id))), m3.join());
 
+// --- Produit basculé à la main d'une liste à l'autre (bouton ⇄ dans Courses)
+{
+  const base = M.courses(R, s, {});
+  const tout = (LL, mag) => [...LL[mag].rayons.flatMap(r => r.lignes), ...(LL[mag].plusTard || []).flatMap(r => r.lignes), ...LL[mag].verifier];
+  const a = tout(base, 'auchan').find(l => !l.avance && !l.placard);
+  const b = tout(base, 'supercoop').find(l => !l.placard && M.norm(l.nom) !== M.norm(a.nom));
+  const choix = { [M.norm(a.nom)]: { mag: 'supercoop', nom: a.nom }, [M.norm(b.nom)]: { mag: 'auchan', nom: b.nom } };
+  const LB = M.courses(R, s, { magasinParProduit: choix });
+  const chez = (mag, l) => tout(LB, mag).some(x => M.norm(x.nom) === M.norm(l.nom) && !x.avance);
+  t('produit basculé : ' + a.nom + ' passe d\'Auchan à Supercoop', chez('supercoop', a) && !chez('auchan', a));
+  t('produit basculé : ' + b.nom + ' passe de Supercoop à Auchan', chez('auchan', b) && !tout(LB, 'supercoop').some(x => M.norm(x.nom) === M.norm(b.nom)));
+  const autres = LL => ['auchan', 'supercoop'].flatMap(mag => tout(LL, mag).filter(x => ![a.nom, b.nom].some(n => M.norm(n) === M.norm(x.nom))).map(x => x.cle + '=' + x.quantite)).sort().join('|');
+  t('produit basculé : le reste des listes ne bouge pas', autres(base) === autres(LB));
+}
+
 // --- Règles famille
 t('aucun saumon, thon, aubergine', !R.some(r => JSON.stringify(r.ingredients).match(/saumon|"thon|aubergine/i)));
 

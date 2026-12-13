@@ -400,11 +400,14 @@
   function cocheCle(s, cle) { return 'coche:' + s.debut + ':' + cle; }
   function ecranCourses() {
     const s = semaine();
-    const L = M.courses(RECETTES, s, reglages(), precedente(s));
+    const calc = choix => M.courses(RECETTES, s, { ...reglages(), magasinParProduit: choix }, precedente(s));
+    const L = calc(S.get('magasins-produits', {}));
     const extras = S.get('extras:' + s.debut, []);
     const mag = ui.magasin; const liste = L[mag];
     const toutes = [...liste.rayons.flatMap(r => r.lignes), ...(liste.plusTard || []).flatMap(r => r.lignes), ...liste.verifier];
     const cles = new Set(toutes.map(l => l.cle));
+    const parCle = new Map(toutes.map(l => [l.cle, l]));
+    const autre = mag === 'auchan' ? 'supercoop' : 'auchan';
     const orphelines = S.cles('coche:' + s.debut + ':' + mag + ':').filter(k => !cles.has(k.split(':').slice(2).join(':')) && !k.includes(':x:') && !k.includes(':h:') && (S.get(k) || {}).ok);
     const hab = habituelsSemaine(s, mag);
     const reste = toutes.filter(l => !l.placard && !(S.get(cocheCle(s, l.cle)) || {}).ok).length + extras.filter(x => x.mag === mag && !(S.get(cocheCle(s, mag + ':x:' + x.id)) || {}).ok).length + hab.filter(h => !(S.get(cocheCle(s, mag + ':h:' + h.id)) || {}).ok).length;
@@ -414,7 +417,7 @@
       return `<label class="art ${c.ok ? 'fait' : ''}"><input type="checkbox" data-k="${esc(l.cle)}" data-q="${esc(l.quantite)}" data-n="${esc(l.nom)}" ${c.ok ? 'checked' : ''}>
         <span class="art-n">${esc(l.nom)}${l.avance ? ' <span class="badge av">pour mer. soir</span>' : ''}${l.marie ? ' <span class="badge sg">Marie</span>' : ''}
         <small>${esc(l.pour.join(' · '))}${change ? ` · <b class="warn-t">coché pour ${esc(c.qte)}, il faut maintenant ${esc(l.quantite)}</b>` : ''}</small></span>
-        <span class="art-q">${esc(l.quantite)}</span></label>`;
+        <span class="art-q">${esc(l.quantite)}</span>${l.avance ? '' : `<button class="bascule adulte" data-bascule="${esc(l.cle)}" aria-label="Passer ${esc(l.nom)} sur la liste ${M.MAGASINS[autre]}" title="Passer sur la liste ${M.MAGASINS[autre]}">⇄</button>`}</label>`;
     };
     $('#main').innerHTML = `
       <div class="hdr"><div><div class="kick">Courses · semaine du ${esc(M.dateCourte(s.debut))}</div><h1>${M.MAGASINS[mag]}</h1></div><span class="compte">${reste} à prendre</span></div>
@@ -432,12 +435,14 @@
       <div class="pied-courses">
         <button class="btn plein" id="copier">Copier la liste ${mag === 'auchan' ? 'pour le drive' : ''}</button>
         <label class="champ petit adulte">Compter les repas à partir du (le menu commence ce jour-là)<select id="depuis">${optionsDebut(s)}</select></label>
+        <p class="petit adulte">⇄ passe un produit sur l'autre liste. C'est retenu pour les semaines suivantes ; pour revenir en arrière, ⇄ sur l'autre liste ou Plus > Magasin par rayon.</p>
         <p class="petit">Les cases cochées sont gardées sur le téléphone même sans réseau, et partagées dès qu'il revient.</p>
       </div>`;
     const main = $('#main');
     main.onclick = e => {
       const m = e.target.closest('[data-m]'); if (m) { ui.magasin = m.dataset.m; return rendre(); }
       const r = e.target.closest('a[data-r]'); if (r) return ouvrirRecette(r.dataset.r);
+      const bs = e.target.closest('[data-bascule]'); if (bs) { e.preventDefault(); return basculer(parCle.get(bs.dataset.bascule)); }
       const hb = e.target.closest('[data-hab]'); if (hb) { e.preventDefault(); S.set('habituels-retires:' + s.debut, [...S.get('habituels-retires:' + s.debut, []), hb.dataset.hab]); toast('Enlevé pour cette semaine'); return rendre(); }
       const sup = e.target.closest('[data-sup]'); if (sup) { e.preventDefault(); S.set('extras:' + s.debut, S.get('extras:' + s.debut, []).filter(x => x.id !== sup.dataset.sup)); return rendre(); }
       const o = e.target.closest('[data-orph]'); if (o) { S.set(o.dataset.orph, null); return rendre(); }
@@ -453,6 +458,22 @@
       const ext = [...hab.map(h => h.nom), ...extras.filter(x => x.mag === mag).map(x => x.nom)];
       copier(M.texteListe(L, mag, s, ext));
     };
+    // Bouton ⇄ : le produit passe sur l'autre liste, pour cette semaine et les suivantes (clé `magasins-produits`).
+    function basculer(l) {
+      if (!l) return;
+      const n = M.norm(l.nom);
+      const tout = (LL, m) => [...LL[m].rayons.flatMap(x => x.lignes), ...(LL[m].plusTard || []).flatMap(x => x.lignes), ...LL[m].verifier];
+      const choix = { ...S.get('magasins-produits', {}) }; delete choix[n];
+      // Sans choix à la main, le produit est-il encore sur cette liste ? Alors on le force ; sinon oublier l'ancien choix suffit.
+      if (tout(calc(choix), mag).some(x => M.norm(x.nom) === n && !x.avance)) choix[n] = { mag: autre, nom: l.nom };
+      S.set('magasins-produits', choix);
+      const arrivee = tout(calc(choix), autre).find(x => M.norm(x.nom) === n && x.placard === l.placard);
+      // Une case déjà cochée suit le produit sur l'autre liste.
+      const c = S.get(cocheCle(s, l.cle));
+      if (c && c.ok && arrivee) { S.set(cocheCle(s, l.cle), null); S.set(cocheCle(s, arrivee.cle), c); }
+      toast(arrivee ? `${l.nom} : maintenant sur la liste ${M.MAGASINS[autre]}` : `${l.nom} reste ici cette semaine : le plat est avant le passage à Supercoop`);
+      rendre();
+    }
     function majCompte() { const n = main.querySelectorAll('.carte:not(.verif) .art input[type=checkbox]:not(:checked)').length; $('.compte').textContent = n + ' à prendre'; }
   }
 
@@ -629,6 +650,7 @@
     const avis = S.cles('avis:').map(k => ({ id: k.slice(5), ...S.get(k) })).filter(a => recette(a.id));
     const notes = RECETTES.flatMap(r => Object.entries(notesDe(r.id)).map(([p, n]) => ({ id: r.id, ...n, par: p })));
     const reg = reglages(); const pol = { ...M.MAGASIN_PAR_RAYON, ...(reg.magasinParRayon || {}) };
+    const prod = S.get('magasins-produits', {});
     $('#main').innerHTML = `
       <div class="hdr"><div><div class="kick">Menus</div><h1>Plus</h1></div><span id="synchro" class="synchro"></span></div>
       <section class="carte"><h3>Qui utilise ce téléphone ?</h3><div class="puces" id="qui">${FAMILLE.map(p => `<button class="puce ${qui() === p ? 'on' : ''}" data-p="${p}">${p}</button>`).join('')}</div></section>
@@ -645,14 +667,17 @@
         return `<li><b>${c.court}</b> ${esc(nom)}${prev}</li>`; }).join('')}</ul></details>`).join('') : '<p class="vide">Rien encore. Il se remplit tout seul au fil des semaines.</p>'}</section>
       <section class="carte adulte"><h3>Règles du menu</h3><div class="reg"><span>Ne pas reproposer une recette avant</span><select id="recence">${[7, 14, 21, 28].map(j => `<option value="${j}" ${(reg.recenceJours || 14) === j ? 'selected' : ''}>${j / 7} semaine${j > 7 ? 's' : ''}</option>`).join('')}</select></div></section>
       <section class="carte adulte"><h3>Magasin par rayon</h3><p class="petit">Où va chaque rayon par défaut. Une fiche peut forcer un magasin pour un ingrédient précis.</p>
-        ${Object.entries(M.RAYONS).map(([k, t]) => `<div class="reg"><span>${esc(t)}</span><select data-ry="${k}"><option value="supercoop" ${pol[k] === 'supercoop' ? 'selected' : ''}>Supercoop</option><option value="auchan" ${pol[k] === 'auchan' ? 'selected' : ''}>Auchan</option></select></div>`).join('')}</section>
+        ${Object.entries(M.RAYONS).map(([k, t]) => `<div class="reg"><span>${esc(t)}</span><select data-ry="${k}"><option value="supercoop" ${pol[k] === 'supercoop' ? 'selected' : ''}>Supercoop</option><option value="auchan" ${pol[k] === 'auchan' ? 'selected' : ''}>Auchan</option></select></div>`).join('')}
+        ${Object.keys(prod).length ? `<p class="petit" style="margin-top:12px"><b>Produits basculés à la main</b> (bouton ⇄ dans Courses). ✕ les remet dans le magasin de leur rayon.</p>${Object.entries(prod).sort((a, b) => a[1].nom.localeCompare(b[1].nom, 'fr')).map(([k, x]) => `<div class="reg"><span>${esc(x.nom)} <small class="petit">· ${M.MAGASINS[x.mag]}</small></span><button class="suppr" data-prodsup="${esc(k)}" aria-label="Annuler">✕</button></div>`).join('')}` : ''}</section>
       <section class="carte adulte"><h3>Sauvegarde</h3><p class="petit">Exporte tout ce qui vit dans l'appli (semaines, cases, notes, avis) dans un fichier.</p>
         <div class="rangee"><button class="btn" id="export">Exporter</button><label class="btn">Importer<input type="file" id="import" accept="application/json" hidden></label></div></section>
       ${S.configure() ? `<section class="carte adulte"><button class="btn" id="sync">Synchroniser maintenant</button></section>` : '<section class="carte"><p class="petit">Mode local : les données restent sur ce téléphone tant que le partage (Supabase) n\'est pas branché.</p></section>'}
       <p class="petit centre">Recettes mises à jour le ${dateFr(M.ymd(new Date(window.__genere || Date.now())))}</p>`;
     majStatut();
     $('#qui').onclick = e => { const b = e.target.closest('.puce'); if (!b) return; S.setQui(b.dataset.p); rendre(); };
-    $('#main').onclick = e => { const b = e.target.closest('[data-habsup]'); if (!b) return; S.set('habituels', habituels().filter(h => h.id !== b.dataset.habsup)); rendre(); };
+    $('#main').onclick = e => {
+      const pr = e.target.closest('[data-prodsup]'); if (pr) { const c = { ...S.get('magasins-produits', {}) }; delete c[pr.dataset.prodsup]; S.set('magasins-produits', c); return rendre(); }
+      const b = e.target.closest('[data-habsup]'); if (!b) return; S.set('habituels', habituels().filter(h => h.id !== b.dataset.habsup)); rendre(); };
     $('#hab-plus').onclick = () => { const n = $('#hab-nom').value.trim(); if (!n) return; S.set('habituels', [...habituels(), { id: Date.now().toString(36), nom: n, mag: $('#hab-mag').value }]); rendre(); };
     $('#copier-avis').onclick = () => {
       const l = ['Avis de la famille sur les fiches recettes (appli Menus) :', ''];
