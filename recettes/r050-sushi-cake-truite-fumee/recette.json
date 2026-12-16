@@ -1,7 +1,7 @@
 {
  "id": "r050",
  "nom": "Sushi cake à la truite fumée et avocat",
- "statut": "a_tester",
+ "statut": "validee",
  "redaction": "source",
  "a_completer": [
   "nombre de portions non donné par la source : quantités gardées telles quelles (une plaque, environ 20 à 25 carrés) pour 5, à augmenter si c'est trop juste",
