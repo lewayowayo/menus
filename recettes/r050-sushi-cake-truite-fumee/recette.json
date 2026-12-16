@@ -1,36 +1,32 @@
 {
  "id": "r050",
- "nom": "Sushi cake en plaque à la truite fumée, avocat et fromage frais",
+ "nom": "Sushi cake à la truite fumée et avocat",
  "statut": "a_tester",
  "redaction": "source",
  "a_completer": [
-  "quantités ajustées par Claude pour 5 en plat unique : la source remplit un plat de 33 × 23 cm avec 6 couches de riz (10 tasses de riz cuit, 450 g de poisson fumé, 340 g de fromage frais, nombre de portions non donné) ; ici 2 couches de riz dans le même plat, à ajuster après le premier essai",
-  "cuisson et assaisonnement du riz absents de la source principale : repris du « carré de sushi géant » de Demotivateur (300 g de riz pour 6), multipliés par 1,5",
-  "truite fumée à la place du poisson fumé de la source (règle de la famille)",
-  "temps de refroidissement du riz (environ 30 min) et durée totale estimés"
+  "nombre de portions non donné par la source : quantités gardées telles quelles (une plaque, environ 20 à 25 carrés) pour 5, à augmenter si c'est trop juste",
+  "quantité de poisson fumé non donnée : 300 g estimés pour couvrir la plaque",
+  "temps de refroidissement du riz et durée totale non donnés : estimés",
+  "lien Instagram à ajouter"
  ],
  "choisie_par": "Etienne",
- "origine": "Recherche en ligne demandée par Etienne, 16/12/2026 (plat déjà fait à la maison)",
+ "origine": "Vidéo et capture Instagram envoyées par Etienne, 16/12/2026 (plat déjà fait à la maison)",
  "categorie": "Recette du monde",
  "source": {
-  "nom": "Food.com, « Sushi Lasagna » (montage en plaque) ; riz : Demotivateur, « Carré de sushi géant express »",
-  "lien": "https://www.food.com/recipe/sushi-lasagna-537475"
+  "nom": "Instagram @zoeladiet, « Sushis express »",
+  "lien": null
  },
- "duree_min": 75,
+ "duree_min": 50,
  "saisons": [
   "toute"
  ],
  "sans_gluten": {
-  "statut": "naturel",
-  "note": "Avec de la sauce soja sans gluten ; vérifier l'étiquette du wasabi"
+  "statut": "adaptable",
+  "note": "La sauce soja sucrée contient en général du blé ; tout le reste est sans gluten"
  },
  "vegetarien": false,
- "creneaux": [
-  "genereux"
- ],
- "legumes_amap": [
-  "concombre"
- ],
+ "creneaux": [],
+ "legumes_amap": [],
  "legumes_libres": [],
  "tres_frais": [
   "avocat",
@@ -40,12 +36,11 @@
  "ingredients": [
   {
    "nom": "riz à sushi",
-   "qte": 450,
+   "qte": 300,
    "unite": "g",
    "rayon": "feculents",
    "placard": false,
-   "estime": true,
-   "note": "riz rond japonais, poids cru"
+   "note": "riz rond, poids cru"
   },
   {
    "nom": "truite fumée",
@@ -54,146 +49,110 @@
    "rayon": "poissonnerie",
    "placard": false,
    "estime": true,
-   "note": "en tranches, pour couvrir toute la plaque"
-  },
-  {
-   "nom": "fromage frais",
-   "qte": 200,
-   "unite": "g",
-   "rayon": "cremerie",
-   "placard": false,
-   "estime": true,
-   "note": "à tartiner, type Philadelphia ou St Môret"
+   "note": "en tranches ; remplace le poisson de la source (règle de la famille)"
   },
   {
    "nom": "avocat",
-   "qte": 3,
+   "qte": 2,
    "unite": "piece",
    "rayon": "fruits_legumes",
    "placard": false,
    "note": "bien mûrs"
   },
   {
-   "nom": "concombre",
-   "qte": 1,
-   "unite": "piece",
-   "rayon": "fruits_legumes",
-   "placard": false,
-   "estime": true,
-   "note": "facultatif, pour le croquant"
-  },
-  {
-   "nom": "feuille de nori",
-   "qte": 4,
-   "unite": "piece",
-   "rayon": "epicerie",
-   "placard": false,
-   "note": "2 feuilles côte à côte couvrent le plat, 2 couches"
-  },
-  {
-   "nom": "citron",
-   "qte": 0.5,
-   "unite": "piece",
-   "rayon": "fruits_legumes",
-   "placard": false,
-   "note": "pour que l'avocat ne noircisse pas"
-  },
-  {
    "nom": "vinaigre de riz",
-   "qte": 6,
+   "qte": 4,
    "unite": "cas",
    "rayon": "epicerie",
    "placard": true
   },
   {
    "nom": "sucre",
-   "qte": 3,
+   "qte": 2,
    "unite": "cas",
    "rayon": "epicerie",
    "placard": true
   },
   {
    "nom": "sel",
-   "qte": 1.5,
-   "unite": "cac",
+   "qte": 1,
+   "unite": "pincee",
    "rayon": "epicerie",
    "placard": true
   },
   {
-   "nom": "mayonnaise",
-   "qte": 3,
-   "unite": "cas",
-   "rayon": "epicerie",
-   "placard": false,
-   "estime": true,
-   "note": "japonaise (Kewpie) dans la source"
-  },
-  {
-   "nom": "sriracha",
-   "qte": null,
-   "unite": null,
-   "rayon": "epicerie",
-   "placard": true,
-   "note": "environ 1/2 c. à s. dans la sauce, selon le goût"
-  },
-  {
    "nom": "graines de sésame",
-   "qte": 2,
-   "unite": "cas",
+   "qte": null,
+   "unite": null,
    "rayon": "epicerie",
-   "placard": true,
-   "estime": true,
-   "note": "ou furikake, comme dans la source"
+   "placard": true
   },
   {
-   "nom": "sauce soja sans gluten",
+   "nom": "sauce soja sucrée",
    "qte": null,
    "unite": null,
    "rayon": "epicerie",
    "placard": true,
-   "note": "pour servir, avec du wasabi si vous aimez"
+   "note": "pour tremper"
   }
  ],
  "etapes": [
   {
-   "texte": "Rincer le riz à l'eau froide jusqu'à ce que l'eau soit claire. Le mettre dans une casserole avec 60 cl d'eau, couvrir, porter à ébullition, puis cuire 12 minutes à feu minimum sans ouvrir.",
-   "minuteur": 720
+   "texte": "Rincer le riz 4 à 5 fois. Le cuire à couvert avec 300 ml d'eau, à feu moyen, pendant 13 minutes.",
+   "minuteur": 780
   },
   {
-   "texte": "Éteindre et laisser reposer 10 minutes à couvert.",
-   "minuteur": 600
+   "texte": "Ajouter le vinaigre de riz, le sucre et la pincée de sel, mélanger. Laisser refroidir le riz (durée non donnée par la source, environ 20 min).",
+   "minuteur": 1200
   },
   {
-   "texte": "Mélanger le vinaigre de riz, le sucre et le sel jusqu'à ce qu'ils soient dissous. Verser sur le riz, mélanger délicatement, puis l'étaler sur une plaque pour qu'il refroidisse complètement (environ 30 min) : tiède, il ferait fondre le fromage frais et glisser les couches.",
-   "minuteur": 1800
+   "texte": "Tapisser un plat à four rectangulaire de film alimentaire, en le laissant largement dépasser sur les bords."
   },
   {
-   "texte": "Pendant ce temps, couper le concombre en fins bâtonnets et bien l'éponger. Trancher les avocats et les arroser de jus de citron. Sortir le fromage frais pour qu'il s'assouplisse."
+   "texte": "Le montage se fait à l'envers : couvrir tout le fond de tranches de truite fumée, en les faisant se chevaucher un peu pour ne pas laisser de trous."
   },
   {
-   "texte": "Humidifier légèrement un plat à four rectangulaire (environ 33 × 23 cm). Étaler la moitié du riz au fond et le tasser avec les mains mouillées."
+   "texte": "Couper les avocats en deux, retirer le noyau, les trancher finement. Étaler les tranches en éventail sur la truite, en rangées serrées."
   },
   {
-   "texte": "Étaler le fromage frais sur le riz, répartir le concombre, puis couvrir de 2 feuilles de nori côte à côte, en les faisant se chevaucher un peu."
+   "texte": "Recouvrir de tout le riz, en une seule couche, et bien tasser à la main jusque dans les coins. Rabattre le film par-dessus."
   },
   {
-   "texte": "Ajouter le reste du riz et le tasser. Couvrir de 2 feuilles de nori, puis des tranches d'avocat, et finir par la truite fumée sur toute la surface."
+   "texte": "Rouvrir le film, poser une planche sur le plat et retourner le tout. Retirer le plat, puis le film : la truite se retrouve sur le dessus."
   },
   {
-   "texte": "Si vous avez le temps, filmer et mettre 1 heure au frais : la plaque se coupe plus proprement. Sinon, servir tout de suite."
-  },
-  {
-   "texte": "Mélanger la mayonnaise et la sriracha. En faire des filets sur la plaque (ou servir à part si les enfants ne veulent pas de piquant), parsemer de sésame. Couper en carrés dans le plat avec un couteau mouillé, servir avec la sauce soja."
+   "texte": "Parsemer de graines de sésame, couper en carrés avec un grand couteau bien aiguisé et servir avec la sauce soja sucrée à part."
   }
  ],
  "marie": {
-  "texte": "Rien à adapter, avec la sauce soja sans gluten.",
-  "ajouter": [],
+  "texte": "Rien à changer dans la plaque. Pour tremper : sauce soja sans gluten (avec une pincée de sucre) à la place de la sauce soja sucrée.",
+  "ajouter": [
+   {
+    "nom": "sauce soja sans gluten",
+    "qte": 2,
+    "unite": "cas",
+    "rayon": "epicerie",
+    "placard": true
+   }
+  ],
   "retirer": [],
-  "soir": "Une petite part de la plaque, complétée par de l'avocat, du concombre et de la truite fumée mis de côté avant le montage."
+  "soir": "Quelques carrés seulement, avec une salade ou des crudités à côté."
  },
  "etienne": null,
- "remarque": "Se sert directement dans le plat, sans démoulage. À manger le jour même de préférence (avocat). Choisie parce que c'est la seule des recettes comparées pensée pour une grande plaque rectangulaire, avec riz, nori, fromage frais, avocat et poisson fumé.",
+ "remarque": "Légende transcrite, montage relevé image par image dans la vidéo (en musique, sans texte à l'écran). La source n'a ni fromage frais ni nori : pour en mettre, étaler le fromage frais ou poser les feuilles de nori entre l'avocat et le riz. À manger le jour même de préférence (avocat).",
  "ancien": null,
- "pieces_jointes": []
+ "pieces_jointes": [
+  {
+   "fichier": "video.mp4",
+   "legende": "La vidéo de la recette (Instagram)"
+  },
+  {
+   "fichier": "plat.jpg",
+   "legende": "Le plat fini (image de la vidéo)"
+  },
+  {
+   "fichier": "capture-instagram.jpg",
+   "legende": "Capture Instagram, recette en légende"
+  }
+ ]
 }
