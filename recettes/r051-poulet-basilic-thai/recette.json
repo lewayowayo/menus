@@ -1,0 +1,191 @@
+{
+ "id": "r051",
+ "nom": "Poulet au basilic thaï, œuf au plat et riz (pad krapow gai)",
+ "statut": "a_tester",
+ "redaction": "source",
+ "a_completer": [
+  "nombre de portions non donné par la source (500 g de poulet) : quantités multipliées par 1,5 pour 5",
+  "riz et œufs sans quantité dans la source : 400 g de riz et 1 œuf par personne estimés",
+  "temps de cuisson et durée totale non donnés : estimés",
+  "lien Instagram à ajouter"
+ ],
+ "choisie_par": "Etienne",
+ "origine": "Captures et vidéo Instagram envoyées par Etienne, 17/12/2026",
+ "categorie": "Recette du monde",
+ "source": {
+  "nom": "Instagram @harka_cooks, « Pad Krapow Gai »",
+  "lien": null
+ },
+ "duree_min": 25,
+ "saisons": [
+  "toute"
+ ],
+ "sans_gluten": {
+  "statut": "adaptable",
+  "note": "Sauce soja sans gluten pour tous ; la sauce huître contient souvent du blé, en choisir une sans gluten"
+ },
+ "vegetarien": false,
+ "creneaux": [
+  "rapide"
+ ],
+ "legumes_amap": [],
+ "legumes_libres": [],
+ "tres_frais": [
+  "herbes fraîches"
+ ],
+ "portions": 5,
+ "ingredients": [
+  {
+   "nom": "blanc de poulet",
+   "qte": 750,
+   "unite": "g",
+   "rayon": "boucherie",
+   "placard": false,
+   "note": "ou haut de cuisse désossé, plus moelleux (ce que la vidéo semble montrer)"
+  },
+  {
+   "nom": "basilic thaï",
+   "qte": 1,
+   "unite": "botte",
+   "rayon": "fruits_legumes",
+   "placard": false,
+   "estime": true,
+   "note": "une grosse poignée, plus quelques feuilles pour servir ; à défaut, du basilic ordinaire"
+  },
+  {
+   "nom": "œuf",
+   "qte": 5,
+   "unite": "piece",
+   "rayon": "cremerie",
+   "placard": false,
+   "estime": true,
+   "note": "1 au plat par personne"
+  },
+  {
+   "nom": "riz basmati",
+   "qte": 400,
+   "unite": "g",
+   "rayon": "feculents",
+   "placard": false,
+   "estime": true,
+   "note": "riz jasmin dans la source"
+  },
+  {
+   "nom": "ail",
+   "qte": 5,
+   "unite": "gousse",
+   "rayon": "fruits_legumes",
+   "placard": false,
+   "estime": true,
+   "note": "1,5 c. à s. d'ail haché"
+  },
+  {
+   "nom": "pâte de piment rouge",
+   "qte": 1.5,
+   "unite": "cas",
+   "rayon": "epicerie",
+   "placard": false,
+   "note": "piment rouge frais en purée dans la source ; très fort, à doser"
+  },
+  {
+   "nom": "nuoc-mâm",
+   "qte": 1.5,
+   "unite": "cas",
+   "rayon": "epicerie",
+   "placard": false
+  },
+  {
+   "nom": "sauce huître",
+   "qte": 1.5,
+   "unite": "cas",
+   "rayon": "epicerie",
+   "placard": false,
+   "note": "sans gluten si possible"
+  },
+  {
+   "nom": "sauce soja sans gluten",
+   "qte": 1.5,
+   "unite": "cas",
+   "rayon": "epicerie",
+   "placard": true,
+   "note": "sauce soja foncée dans la source"
+  },
+  {
+   "nom": "sucre",
+   "qte": 1.5,
+   "unite": "cac",
+   "rayon": "epicerie",
+   "placard": true
+  },
+  {
+   "nom": "poivre",
+   "qte": 0.75,
+   "unite": "cac",
+   "rayon": "epicerie",
+   "placard": true
+  },
+  {
+   "nom": "huile neutre",
+   "qte": 1.5,
+   "unite": "cas",
+   "rayon": "epicerie",
+   "placard": true,
+   "note": "plus un bon fond pour frire les œufs"
+  }
+ ],
+ "etapes": [
+  {
+   "texte": "Rincer le riz et le cuire à couvert dans 1,5 fois son volume d'eau.",
+   "minuteur": 720
+  },
+  {
+   "texte": "Couper le poulet en petites bouchées, hacher l'ail, effeuiller le basilic. Mélanger dans un bol le nuoc-mâm, la sauce huître, la sauce soja et le sucre."
+  },
+  {
+   "texte": "Chauffer l'huile dans un wok à feu vif. Y faire revenir l'ail et la pâte de piment en remuant, jusqu'à ce que ça embaume, sans laisser brûler l'ail."
+  },
+  {
+   "texte": "Ajouter le poulet, l'étaler et le faire sauter jusqu'à ce qu'il soit bien cuit et légèrement caramélisé (environ 7 min, durée estimée).",
+   "minuteur": 420
+  },
+  {
+   "texte": "Poivrer, verser les sauces et bien remuer : la sauce doit réduire et enrober le poulet, brune et brillante."
+  },
+  {
+   "texte": "Ajouter le basilic (en garder quelques feuilles) et remuer juste le temps qu'il tombe. Réserver le poulet."
+  },
+  {
+   "texte": "Dans le même wok, chauffer un bon fond d'huile et y frire les œufs au plat, un ou deux à la fois : le blanc doit gonfler et les bords devenir croustillants, le jaune rester coulant."
+  },
+  {
+   "texte": "Servir le poulet sur le riz, avec un œuf croustillant par-dessus et quelques feuilles de basilic frais."
+  }
+ ],
+ "marie": {
+  "texte": "Rien à adapter si la sauce huître est sans gluten (vérifier l'étiquette).",
+  "ajouter": [],
+  "retirer": [],
+  "soir": "Très peu de riz, plus de poulet et son œuf, avec un légume ou une salade à côté."
+ },
+ "etienne": null,
+ "remarque": "Légende traduite et transcrite, gestes précisés image par image avec la vidéo. Plat pimenté : pour les enfants (idée de Claude, pas dans la source), cuire le poulet sans la pâte de piment et la servir à table, chacun dose.",
+ "ancien": null,
+ "pieces_jointes": [
+  {
+   "fichier": "video.mp4",
+   "legende": "La vidéo de la recette (Instagram)"
+  },
+  {
+   "fichier": "plat.jpg",
+   "legende": "Le plat fini (image de la vidéo)"
+  },
+  {
+   "fichier": "capture-instagram.jpg",
+   "legende": "Légende Instagram, début"
+  },
+  {
+   "fichier": "capture-instagram-2.jpg",
+   "legende": "Légende Instagram, suite et fin"
+  }
+ ]
+}
